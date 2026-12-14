@@ -5,10 +5,10 @@ const INVITABLE = ROLES.filter((r) => r !== 'owner');
 const ALL_VIEW = ['dashboard.view', 'items.view', 'parties.view', 'invoices.view', 'payments.view'];
 const PERMISSIONS = {
   owner: ['*'],
-  manager: [...ALL_VIEW, 'items.manage', 'items.see_cost', 'parties.manage', 'invoices.create', 'invoices.cancel', 'payments.record',
+  manager: [...ALL_VIEW, 'invoices.edit', 'items.manage', 'items.see_cost', 'parties.manage', 'invoices.create', 'invoices.cancel', 'payments.record',
     'expenses.view', 'expenses.manage', 'reports.view', 'receivables.view', 'reminders.manage', 'inventory.view', 'insights.view'],
   cashier: [...ALL_VIEW, 'parties.manage', 'invoices.create', 'payments.record', 'receivables.view'],
-  accountant: [...ALL_VIEW, 'items.see_cost', 'invoices.create', 'payments.record', 'expenses.view', 'expenses.manage', 'reports.view', 'reports.gst',
+  accountant: [...ALL_VIEW, 'items.see_cost', 'invoices.create', 'invoices.edit', 'payments.record', 'expenses.view', 'expenses.manage', 'reports.view', 'reports.gst',
     'receivables.view', 'reminders.manage', 'backup.export', 'insights.view'],
   viewer: [...ALL_VIEW, 'expenses.view', 'reports.view', 'receivables.view', 'inventory.view', 'insights.view'],
 };

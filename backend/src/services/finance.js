@@ -8,7 +8,7 @@ const SALE = `i.business_id = $1 AND i.affects_books AND i.status <> 'cancelled'
 const B2CL_LIMIT = 25000000;   // Rs 2.5 lakh, in paise: inter-state unregistered invoices above this are reported one by one
 
 async function profitLoss(db, business, { from, to }) {
-  const [{ rows: [s] }, { rows: [c] }, { rows: exp }, { rows: [inc] }] = await Promise.all([
+  const [{ rows: [s] }, { rows: [c] }, { rows: exp }, { rows: [inc] }, { rows: [pur] }] = await Promise.all([
     db.query(`SELECT COALESCE(SUM(i.taxable_value),0) AS sales, COALESCE(SUM(i.tax_total),0) AS tax_collected, COUNT(*) AS invoices
                 FROM invoices i WHERE ${SALE} AND i.invoice_date BETWEEN $2 AND $3`, [business.id, from, to]),
     db.query(`SELECT COALESCE(SUM(ROUND(l.qty * it.purchase_price)),0) AS cogs,
@@ -19,6 +19,7 @@ async function profitLoss(db, business, { from, to }) {
                WHERE business_id = $1 AND kind = 'expense' AND entry_date BETWEEN $2 AND $3 GROUP BY category ORDER BY total DESC`,
       [business.id, from, to, !!business.gst_registered]),
     db.query(`SELECT COALESCE(SUM(amount),0) AS total FROM expenses WHERE business_id = $1 AND kind = 'income' AND entry_date BETWEEN $2 AND $3`, [business.id, from, to]),
+    db.query(`SELECT COALESCE(SUM(taxable_value),0) AS total, COUNT(*) AS bills FROM purchases WHERE business_id = $1 AND status = 'active' AND bill_date BETWEEN $2 AND $3`, [business.id, from, to]),
   ]);
   const sales = n(s.sales), cogs = n(c.cogs);
   const expenses = exp.map((r) => ({ category: r.category, total: n(r.total) }));
@@ -30,6 +31,10 @@ async function profitLoss(db, business, { from, to }) {
     expenses: expTotal, expenses_by_category: expenses, other_income: n(inc.total),
     net_profit: gross - expTotal + n(inc.total),
     lines_without_cost: n(c.lines_without_cost),
+    // Purchases are stock, not an expense: they reach profit as cost of goods when the items are sold. Shown for information only.
+    purchases_bought: n(pur.total), purchase_bills: n(pur.bills),
+    // false = nothing was recorded in this period (the app shows an empty state instead of a page of zeros)
+    has_data: n(s.invoices) > 0 || expTotal > 0 || n(inc.total) > 0,
     note: 'Cost of goods uses each item\'s current purchase price. Input GST on expenses is excluded for GST-registered businesses.',
   };
 }

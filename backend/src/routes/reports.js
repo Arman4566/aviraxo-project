@@ -25,6 +25,8 @@ router.get('/export', validate(exportQuery, 'query'), asyncHandler(async (req, r
   if ((report === 'profit-loss' || report === 'tax-summary') && !can(req.business.role, 'reports.gst')) {
     throw forbidden('This report is only available to the owner, manager and accountant');
   }
+  if (report === 'purchases' && !can(req.business.role, 'items.see_cost')) throw forbidden('Purchase bills show cost prices, which your role cannot see');
+  if (report === 'parties' && !can(req.business.role, 'parties.view')) throw forbidden('Your role cannot see the customer list');
   if (report === 'stock' && !can(req.business.role, 'items.see_cost')) throw forbidden('The stock report shows cost prices, which your role cannot see');
   const today = new Date().toISOString().slice(0, 10);
   const from = req.query.from || `${today.slice(0, 8)}01`, to = req.query.to || today;

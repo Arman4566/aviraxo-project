@@ -27,7 +27,10 @@ class SalesReportsScreen extends StatelessWidget {
         title: const Text("Sales Reports", style: TextStyle(fontWeight: FontWeight.w900)),
         backgroundColor: GPColors.surface,
         surfaceTintColor: Colors.transparent,
-        actions: [ExportButton(spec: const ExportSpec('sales', 'Sales', group: 'day'))],
+        actions: [
+          ExportButton(spec: const ExportSpec('sales', 'Sales summary by day', group: 'day')),
+          ExportButton(spec: const ExportSpec('invoices', 'Sales register (every invoice)')),
+        ],
       ),
       body: FutureBuilder<_SalesData>(
         future: _load(),

@@ -14,6 +14,7 @@ import '../data/repositories/invoice_repo.dart';
 import '../payments/record_payment_sheet.dart';
 import '../recurring/repeat_invoice_sheet.dart';
 import '../theme/gp_colors.dart';
+import 'invoice_edit_screen.dart';
 import 'pdf/invoice_pdf.dart';
 import 'pdf/receipt_pdf.dart';
 
@@ -124,6 +125,14 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
       invoiceId: inv.id,
     );
     if (saved) await _load();
+  }
+
+  Future<void> _edit() async {
+    final updated = await Navigator.push<InvoiceEntity>(
+      context,
+      MaterialPageRoute(builder: (_) => InvoiceEditScreen(invoice: _inv!)),
+    );
+    if (updated != null && mounted) setState(() => _inv = updated);
   }
 
   Future<void> _cancel() async {
@@ -361,6 +370,27 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
             ),
           ],
         ),
+        if (!inv.isCancelled)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _edit,
+                icon: const Icon(Icons.edit_rounded),
+                label: const Text('Edit invoice'),
+              ),
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              'This invoice is cancelled, so it is locked and cannot be edited. '
+              'To bill again, create a new invoice.',
+              style: TextStyle(color: GPColors.ink2, fontSize: 12),
+            ),
+          ),
         if (!inv.isCancelled && inv.partyId != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),

@@ -7,6 +7,7 @@ import '../models/party_model.dart';
 import '../widgets/party_list_tile.dart';
 import '../widgets/party_filters_sheet.dart';
 import '../../core/responsive.dart';
+import '../../reports/export_sheet.dart';
 
 class PartiesListScreen extends StatelessWidget {
   final bool isRetail;
@@ -54,7 +55,8 @@ class PartiesListScreen extends StatelessWidget {
                       context: context,
                       builder: (_) => const PartyFiltersSheet(),),
                   ),
-                  const SizedBox(width: 6),
+                  const ExportButton(spec: ExportSpec('parties', 'Customers & suppliers', hasRange: false)),
+                  const SizedBox(width: 2),
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: GPColors.primary,

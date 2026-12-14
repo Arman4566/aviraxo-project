@@ -209,4 +209,137 @@ async function cancelInvoice(c, { biz, userId, id, reason }) {
     details: { reason, invoice_no: inv.invoice_no, was_paid: inv.amount_paid, cash_refunded: refunded } });
 }
 
-module.exports = { DOC_TYPES, BOOK_TYPES, nextNumber, createInvoice, loadInvoice, cancelInvoice };
+/**
+ * Edit a saved invoice in place (same number, same id). Stock is put back for the old lines and taken again for the new
+ * ones, totals are recomputed by the server, and the audit log keeps the before/after totals and item lists.
+ * Rules: cancelled invoices are locked; the new total can never be below what was already received; payments stay where
+ * they are, so the customer cannot be changed once money was recorded against another customer.
+ */
+async function editInvoice(c, { biz, userId, id, body: b }) {
+  const { rows: cur } = await c.query('SELECT * FROM invoices WHERE id=$1 AND business_id=$2 FOR UPDATE', [id, biz.id]);
+  const inv = cur[0];
+  if (!inv) throw notFound('Invoice not found');
+  if (inv.status === 'cancelled') throw conflict('This invoice is cancelled and locked. Create a new invoice instead.');
+  const affectsBooks = inv.affects_books;
+  const invoiceDate = b.invoice_date || String(inv.invoice_date).slice(0, 10);
+
+  // Party
+  const newPartyId = b.party_id === undefined ? inv.party_id : (b.party_id || null);
+  if (String(newPartyId || '') !== String(inv.party_id || '') && inv.amount_paid > 0) {
+    throw conflict('Payments are already recorded for this customer. Cancel the invoice and create a new one to change the customer.');
+  }
+  let party = null;
+  if (newPartyId) {
+    const { rows } = await c.query(
+      `SELECT p.*, (${BALANCE_SQL}) AS balance FROM parties p WHERE p.id = $1 AND p.business_id = $2 AND p.is_active FOR UPDATE OF p`, [newPartyId, biz.id]);
+    party = rows[0];
+    if (!party) throw notFound('Party not found');
+  }
+
+  const gstEnabled = !!b.gst_enabled && !!biz.gst_registered;
+  const placeOfSupply = (party && stateCodeFromName(party.state)) || biz.state_code || null;
+  const interstate = gstEnabled && !!placeOfSupply && !!biz.state_code && placeOfSupply !== biz.state_code;
+
+  const { rows: oldLines } = await c.query('SELECT * FROM invoice_lines WHERE invoice_id = $1 ORDER BY id', [id]);
+  const itemIds = [...new Set([...b.lines.map((l) => l.item_id), ...oldLines.map((l) => l.item_id)].filter(Boolean))].sort((x, y) => x - y);
+  const items = new Map();
+  if (itemIds.length) {
+    const { rows } = await c.query('SELECT * FROM items WHERE business_id = $1 AND id = ANY($2::bigint[]) ORDER BY id FOR UPDATE', [biz.id, itemIds]);
+    rows.forEach((r) => items.set(r.id, r));
+  }
+  if (b.lines.some((l) => l.item_id && !items.has(l.item_id))) throw badRequest('One or more items were not found');
+
+  const calc = computeInvoice(b.lines, { gstEnabled, interstate });
+  // (a walk-in cash sale is exempt: its single cash payment is moved to the new total below)
+  if (affectsBooks && party && calc.grand_total < inv.amount_paid) {
+    throw conflict(`The new total (${rupees(calc.grand_total)}) is lower than the ${rupees(inv.amount_paid)} already received. Cancel or adjust the payment first.`);
+  }
+
+  // Put the old stock back, then check and take the new stock.
+  if (affectsBooks) {
+    for (const l of oldLines) {
+      const it = l.item_id ? items.get(l.item_id) : null;
+      if (it && it.stock_enabled) {
+        await c.query(
+          `INSERT INTO stock_movements (business_id, item_id, qty_in, reason, ref_type, ref_id, created_by)
+           VALUES ($1,$2,$3,'sale_edit','invoice',$4,$5)`, [biz.id, it.id, l.qty, id, userId]);
+      }
+    }
+    if (!allowsNegativeStock(biz)) {
+      const need = new Map();
+      b.lines.forEach((l) => {
+        const it = l.item_id ? items.get(l.item_id) : null;
+        if (it && it.stock_enabled) need.set(it.id, (need.get(it.id) || 0) + l.qty);
+      });
+      if (need.size) {
+        const { rows } = await c.query(
+          `SELECT item_id, SUM(qty_in - qty_out) AS stock FROM stock_movements WHERE item_id = ANY($1::bigint[]) GROUP BY item_id`, [[...need.keys()]]);
+        const stock = new Map(rows.map((r) => [r.item_id, Number(r.stock)]));
+        for (const [itemId, qty] of need) {
+          const have = stock.get(itemId) || 0;
+          if (have < qty) throw conflict(`Not enough stock for "${items.get(itemId).name}": ${have} in stock, ${qty} needed`);
+        }
+      }
+    }
+  }
+
+  // Credit limit: only matters when the invoice grows.
+  if (affectsBooks && party && party.credit_limit > 0 && calc.grand_total > inv.grand_total) {
+    const oldDue = String(inv.party_id) === String(party.id) ? inv.grand_total : 0;
+    const after = party.balance - oldDue + calc.grand_total - inv.amount_paid;
+    if (after > party.credit_limit) throw conflict(`Credit limit exceeded for ${party.name}: limit ${rupees(party.credit_limit)}, balance would be ${rupees(after)}`);
+  }
+
+  // Walk-in cash sale must stay paid in full: move the one cash payment to the new total.
+  let amountPaid = inv.amount_paid;
+  if (affectsBooks && !party && calc.grand_total !== inv.amount_paid) {
+    const { rows: allocs } = await c.query('SELECT id, payment_id FROM payment_allocations WHERE invoice_id = $1', [id]);
+    if (allocs.length !== 1) throw conflict('This cash sale has several payments, so its total cannot be changed. Cancel it and create a new one.');
+    await c.query('UPDATE payment_allocations SET amount = $2 WHERE id = $1', [allocs[0].id, calc.grand_total]);
+    await c.query('UPDATE payments SET amount = $2 WHERE id = $1', [allocs[0].payment_id, calc.grand_total]);
+    amountPaid = calc.grand_total;
+  }
+  if (affectsBooks && !party && amountPaid < calc.grand_total) throw badRequest('Cash / walk-in sales must be paid in full. Select a customer to sell on credit.');
+
+  const status = !affectsBooks ? 'open' : calc.grand_total === 0 || amountPaid >= calc.grand_total ? 'paid' : amountPaid > 0 ? 'partial' : 'unpaid';
+  let dueDate = b.due_date === undefined ? (inv.due_date ? String(inv.due_date).slice(0, 10) : null) : b.due_date;
+  if (!dueDate && party && affectsBooks && amountPaid < calc.grand_total) {
+    const days = termDays(party.payment_term);
+    if (days > 0) dueDate = addDays(invoiceDate, days);
+  }
+
+  await c.query(
+    `UPDATE invoices SET invoice_date=$2, due_date=$3, party_id=$4, cash_customer=$5, party_name=$6, party_phone=$7, party_gst_registered=$8,
+        gst_enabled=$9, place_of_supply=$10, is_interstate=$11, payment_method=$12, notes=$13, terms=$14, subtotal=$15, discount_total=$16,
+        taxable_value=$17, cgst=$18, sgst=$19, igst=$20, tax_total=$21, grand_total=$22, amount_paid=$23, status=$24, updated_at=now()
+      WHERE id=$1`,
+    [id, invoiceDate, dueDate, party ? party.id : null, !party && b.cash_customer !== false,
+     party ? party.name : 'Cash Customer', party ? party.phone : '', party ? party.gst_registered : false,
+     gstEnabled, placeOfSupply, interstate, b.payment_method || inv.payment_method, b.notes ?? inv.notes, b.terms ?? inv.terms,
+     calc.subtotal, calc.discount_total, calc.taxable_value, calc.cgst, calc.sgst, calc.igst, calc.tax_total, calc.grand_total, amountPaid, status]);
+
+  await c.query('DELETE FROM invoice_lines WHERE invoice_id = $1', [id]);
+  for (let i = 0; i < b.lines.length; i++) {
+    const l = b.lines[i];
+    const r = calc.lines[i];
+    await c.query(
+      `INSERT INTO invoice_lines (invoice_id, item_id, name, unit, hsn, gst_slab, qty, rate, discount_is_percent, discount_value,
+          line_base, discount_amount, taxable_value, tax_amount, cgst, sgst, igst, line_total)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
+      [id, l.item_id || null, l.name, l.unit || 'pcs', l.hsn || '', gstEnabled ? l.gst_slab || 0 : 0, l.qty, l.rate,
+       l.discount_is_percent !== false, l.discount_value || 0, r.line_base, r.discount_amount, r.taxable_value, r.tax_amount,
+       r.cgst, r.sgst, r.igst, r.line_total]);
+    const it = l.item_id ? items.get(l.item_id) : null;
+    if (affectsBooks && it && it.stock_enabled) {
+      await c.query(
+        `INSERT INTO stock_movements (business_id, item_id, qty_out, reason, ref_type, ref_id, created_by)
+         VALUES ($1,$2,$3,'sale','invoice',$4,$5)`, [biz.id, it.id, l.qty, id, userId]);
+    }
+  }
+  const summarise = (ls) => ls.map((l) => ({ name: l.name, qty: Number(l.qty), rate: Number(l.rate) }));
+  await audit(c, { businessId: biz.id, userId, entity: 'invoice', entityId: id, action: 'edit',
+    details: { invoice_no: inv.invoice_no, before: { grand_total: inv.grand_total, lines: summarise(oldLines) },
+      after: { grand_total: calc.grand_total, lines: summarise(b.lines) } } });
+}
+
+module.exports = { DOC_TYPES, BOOK_TYPES, nextNumber, createInvoice, editInvoice, loadInvoice, cancelInvoice };

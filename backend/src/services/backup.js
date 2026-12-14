@@ -10,6 +10,8 @@ const TABLES = [
   { key: 'expenses', table: 'expenses', fk: { party_id: 'parties' } },
   { key: 'invoices', table: 'invoices', fk: { party_id: 'parties', converted_to: null, converted_from: null } },
   { key: 'invoice_lines', table: 'invoice_lines', fk: { invoice_id: 'invoices', item_id: 'items' }, noBusiness: true },
+  { key: 'purchases', table: 'purchases', fk: { supplier_id: 'parties' } },
+  { key: 'purchase_lines', table: 'purchase_lines', fk: { purchase_id: 'purchases', item_id: 'items' }, noBusiness: true },
   { key: 'stock_movements', table: 'stock_movements', fk: { item_id: 'items' } },
   { key: 'payments', table: 'payments', fk: { party_id: 'parties' } },
   { key: 'payment_allocations', table: 'payment_allocations', fk: { payment_id: 'payments', invoice_id: 'invoices' }, noBusiness: true },
@@ -24,7 +26,9 @@ async function exportAll(db, business) {
     const sql = t.noBusiness
       ? t.table === 'invoice_lines'
         ? 'SELECT l.* FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id WHERE i.business_id = $1 ORDER BY l.id'
-        : 'SELECT a.* FROM payment_allocations a JOIN payments p ON p.id = a.payment_id WHERE p.business_id = $1 ORDER BY a.id'
+        : t.table === 'purchase_lines'
+          ? 'SELECT l.* FROM purchase_lines l JOIN purchases p ON p.id = l.purchase_id WHERE p.business_id = $1 ORDER BY l.id'
+          : 'SELECT a.* FROM payment_allocations a JOIN payments p ON p.id = a.payment_id WHERE p.business_id = $1 ORDER BY a.id'
       : `SELECT * FROM ${t.table} WHERE business_id = $1 ORDER BY id`;
     const { rows } = await db.query(sql, [business.id]);
     out[t.key] = rows;
@@ -79,8 +83,8 @@ async function restore(c, { biz, userId, data }) {
         if (mapped === undefined) throw badRequest(`Backup is inconsistent: ${t.table}.${col} points to a missing record`);
         vals[col] = mapped;
       }
-      if (t.table === 'stock_movements' && vals.ref_id != null) {           // ref_id points at an invoice or an item
-        const m = idMap[vals.ref_type === 'invoice' ? 'invoices' : 'items'].get(vals.ref_id);
+      if (t.table === 'stock_movements' && vals.ref_id != null) {           // ref_id points at an invoice, a purchase or an item
+        const m = idMap[{ invoice: 'invoices', purchase: 'purchases' }[vals.ref_type] || 'items'].get(vals.ref_id);
         if (m === undefined) throw badRequest('Backup is inconsistent: stock_movements.ref_id points to a missing record');
         vals.ref_id = m;
       }

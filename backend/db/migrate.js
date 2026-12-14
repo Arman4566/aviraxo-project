@@ -1,4 +1,4 @@
-// Applies db/schema.sql then db/phase2.sql. Safe to run repeatedly (all statements are IF NOT EXISTS).
+// Applies db/schema.sql, phase2.sql and phase3.sql. Safe to run repeatedly (all statements are IF NOT EXISTS).
 require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
@@ -8,10 +8,10 @@ const { Pool } = require('pg');
   const url = process.env.DATABASE_URL || '';
   const pool = new Pool({
     connectionString: url,
-    ssl: /sslmode=require|neon\.tech/i.test(url) ? { rejectUnauthorized: false } : undefined,
+    ssl: /sslmode=require|neon\.tech/i.test(url) ? { rejectUnauthorized: process.env.DB_SSL_INSECURE !== 'true' } : undefined,
   });
   try {
-    for (const file of ['schema.sql', 'phase2.sql']) {
+    for (const file of ['schema.sql', 'phase2.sql', 'phase3.sql']) {
       await pool.query(fs.readFileSync(path.join(__dirname, file), 'utf8'));
       console.log(`Applied ${file}`);
     }

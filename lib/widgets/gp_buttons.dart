@@ -7,7 +7,7 @@ class GPPrimaryButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   /// true for the single terminal action of a flow (Save, Finish, Collect): shown in green.
-  /// false (default) for ordinary steps such as Next: shown in the brand blue.
+  /// false (default) for ordinary steps such as Next: shown in the brand orange.
   final bool commit;
 
   const GPPrimaryButton({super.key, required this.text, required this.onPressed, this.commit = false});

@@ -16,7 +16,7 @@ import '../../payments/record_payment_sheet.dart';
 import '../../theme/gp_colors.dart';
 import '../models/party_model.dart';
 import '../widgets/due_badge.dart';
-import 'add_edit_party_flow.dart';
+import '../widgets/party_details_panel.dart';
 
 class PartyDetailScreen extends StatefulWidget {
   final int partyId;
@@ -51,17 +51,6 @@ class _PartyDetailScreenState extends State<PartyDetailScreen> {
       AppMessenger.error(e);
     } finally {
       if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _edit(PartyModel party) async {
-    final updated = await Navigator.push<PartyModel>(
-      context,
-      MaterialPageRoute(builder: (_) => AddEditPartyFlow(initial: party)),
-    );
-    if (updated != null && mounted) {
-      AppMessenger.info("${updated.name} updated");
-      await _load();
     }
   }
 
@@ -159,7 +148,6 @@ class _PartyDetailScreenState extends State<PartyDetailScreen> {
         backgroundColor: GPColors.surface,
         surfaceTintColor: Colors.transparent,
         actions: [
-          IconButton(icon: const Icon(Icons.edit_rounded), onPressed: () => _edit(party)),
           PopupMenuButton<String>(
             onSelected: (v) {
               if (v == "delete") _delete(party);
@@ -206,6 +194,7 @@ class _PartyDetailScreenState extends State<PartyDetailScreen> {
                 ),
               ),
             ),
+            PartyDetailsPanel(party: e, onSaved: _load),
             const Divider(),
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 12, 16, 8),

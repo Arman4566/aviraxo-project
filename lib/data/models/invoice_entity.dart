@@ -114,6 +114,7 @@ class InvoiceEntity {
 
 class InvoiceLineEntity {
   int id = 0;
+  int? itemId; // catalog item (null = free-text line)
 
   String name = '';
   String unit = '';
@@ -140,6 +141,7 @@ class InvoiceLineEntity {
     double r(String k) => toRupees((j[k] ?? 0) as num);
     final l = InvoiceLineEntity();
     l.id = (j['id'] as num?)?.toInt() ?? 0;
+    l.itemId = (j['item_id'] as num?)?.toInt();
     l.name = (j['name'] ?? '') as String;
     l.unit = (j['unit'] ?? '') as String;
     l.hsn = (j['hsn'] ?? '') as String;

@@ -9,6 +9,8 @@ import 'sales_reports_screen.dart';
 import 'inventory_reports_screen.dart';
 import 'party_reports_screen.dart';
 import 'tax_reports_screen.dart';
+import '../../purchases/purchases_screen.dart';
+import '../../imports/import_screen.dart';
 
 class ReportsHomeScreen extends StatefulWidget {
   final OnboardingData data;
@@ -174,6 +176,23 @@ class _ReportsHomeScreenState extends State<ReportsHomeScreen> {
                 context,
                 MaterialPageRoute(builder: (_) => PartyReportsScreen(range: active)),
               ),
+            ),
+            const SizedBox(height: 12),
+
+            if (!_isServices) ...[
+              ReportCategoryCard(
+                icon: Icons.local_shipping_rounded,
+                title: "Purchase Bills",
+                desc: "Stock bought from suppliers",
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PurchasesScreen())),
+              ),
+              const SizedBox(height: 12),
+            ],
+            ReportCategoryCard(
+              icon: Icons.upload_file_rounded,
+              title: "Import from Excel",
+              desc: "Add items or parties from a spreadsheet",
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ImportScreen())),
             ),
             const SizedBox(height: 12),
 

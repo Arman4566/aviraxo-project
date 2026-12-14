@@ -4,7 +4,7 @@ const { query, withTransaction } = require('../db');
 const validate = require('../middleware/validate');
 const asyncHandler = require('../utils/asyncHandler');
 const { parseId } = require('../utils/ids');
-const { DOC_TYPES, nextNumber, createInvoice, loadInvoice, cancelInvoice } = require('../services/invoices');
+const { DOC_TYPES, nextNumber, createInvoice, editInvoice, loadInvoice, cancelInvoice } = require('../services/invoices');
 const { convertToInvoice } = require('../services/documents');
 const { forbidden } = require('../utils/errors');
 const { can } = require('../utils/permissions');
@@ -79,6 +79,13 @@ router.get('/', validate(listQuery, 'query'), asyncHandler(async (req, res) => {
       WHERE ${where.join(' AND ')} ORDER BY i.invoice_date DESC, i.id DESC
       LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
   res.json({ invoices: rows });
+}));
+
+const editSchema = createSchema.omit({ doc_type: true, client_ref: true, paid_amount: true }).extend({ gst_enabled: z.boolean().default(false) });
+router.put('/:id', (req, _res, next) => (can(req.business.role, 'invoices.edit') ? next() : next(forbidden('Your role cannot edit invoices'))), validate(editSchema), asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  await withTransaction((c) => editInvoice(c, { biz: req.business, userId: req.user.id, id, body: req.body }));
+  res.json({ invoice: await loadInvoice({ query }, req.business.id, id) });
 }));
 
 router.get('/:id', asyncHandler(async (req, res) => {

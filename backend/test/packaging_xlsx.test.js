@@ -44,6 +44,7 @@ test('export: P&L and stock tables, csv + xlsx render', async () => {
     if (/SUM\(ROUND\(l.qty/.test(sql)) return { rows: [{ cogs: 60000, lines_without_cost: 0 }] };
     if (/GROUP BY category/.test(sql)) return { rows: [{ category: 'Rent', total: 10000 }] };
     if (/kind = 'income'/.test(sql)) return { rows: [{ total: 0 }] };
+    if (/FROM purchases/.test(sql)) return { rows: [{ total: 0, bills: 0 }] };
     if (/FROM items i/.test(sql) || /FROM \(/.test(sql) || /stock_movements/.test(sql)) return { rows: [{ id: 1, name: 'Soap', unit: 'pcs', purchase_price: 1000, selling_price: 1500, stock_qty: 10, packaging: [] }] };
     return { rows: [] };
   } };

@@ -24,7 +24,7 @@ const heavy = rateLimit({ windowMs: 60_000, max: config.heavyLimitPerMin, key: (
 
 // Bill photos and files are bigger than normal requests. The caller is verified BEFORE the large body is read,
 // so an anonymous client cannot make the server buffer 12 MB.
-app.use(['/api/ai/scan-bill', '/api/ai/import-file'], requireAuth, requireBusiness, heavy, express.json({ limit: '12mb' }));
+app.use(['/api/ai/scan-bill', '/api/ai/import-file', '/api/import'], requireAuth, requireBusiness, heavy, express.json({ limit: '12mb' }));
 app.use(express.json({ limit: '1mb' }));
 
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
@@ -37,6 +37,8 @@ app.use('/api/business', requireAuth, (req, res, next) => (req.method === 'PUT' 
 const tenant = [requireAuth, requireBusiness];
 const guard = (spec, ...more) => [...tenant, requirePermission(spec), ...more];
 app.use('/api/items', guard({ read: 'items.view', write: 'items.manage' }, maskCost), require('./routes/items'));
+app.use('/api/purchases', guard('items.see_cost', bookLock('purchases')), require('./routes/purchases'));
+app.use('/api/import', requireAuth, requireBusiness, heavy, require('./routes/import'));
 app.use('/api/parties', guard({ read: 'parties.view', write: 'parties.manage' }), require('./routes/parties'));
 app.use('/api/invoices', guard({ read: 'invoices.view', write: 'invoices.create' }, bookLock('invoices')), require('./routes/invoices'));
 app.use('/api/payments', guard({ read: 'payments.view', write: 'payments.record' }, bookLock('payments')), require('./routes/payments'));

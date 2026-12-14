@@ -37,3 +37,17 @@ test('cancel and expense edits look up the stored date', async () => {
 test('garbage lock values are ignored', async () => {
   assert.equal(await run(bookLock('invoices'), { method: 'POST', path: '/', business: { id: 1, settings: { booksLockedUntil: 'tomorrow' } }, body: { invoice_date: '2020-01-01' } }), null);
 });
+
+test('editing an invoice or purchase in a locked period is blocked, and so is moving one into it', async () => {
+  const lookup = async (sql, params) => ({ rows: [{ d: params[0] === 7 ? '2026-02-10' : '2026-06-10' }] });
+  const b = biz('2026-03-31');
+  const inv = bookLock('invoices', { lookup });
+  assert.equal((await run(inv, { method: 'PUT', path: '/7', business: b, body: { invoice_date: '2026-06-01' } })).status, 403);   // old invoice is locked
+  assert.equal((await run(inv, { method: 'PUT', path: '/8', business: b, body: { invoice_date: '2026-01-01' } })).status, 403);   // moved into a locked day
+  assert.equal(await run(inv, { method: 'PUT', path: '/8', business: b, body: { invoice_date: '2026-06-02' } }), null);
+  const pur = bookLock('purchases', { lookup });
+  assert.equal((await run(pur, { method: 'POST', path: '/', business: b, body: { bill_date: '2026-03-01' } })).status, 403);
+  assert.equal((await run(pur, { method: 'PUT', path: '/7', business: b, body: {} })).status, 403);
+  assert.equal((await run(pur, { method: 'POST', path: '/7/cancel', business: b })).status, 403);
+  assert.equal(await run(pur, { method: 'PUT', path: '/8', business: b, body: { bill_date: '2026-06-02' } }), null);
+});

@@ -2,10 +2,11 @@
 // Money is converted from paise to rupees here; nothing else about the numbers changes.
 const fin = require('./finance');
 const { ITEM_SELECT, itemJson } = require('./itemQueries');
+const { PARTY_SELECT, partyJson } = require('./partyQueries');
 const { toCsv, writeXlsx } = require('../utils/xlsx');
 
 const rs = (p) => Math.round(Number(p || 0)) / 100;
-const REPORTS = ['profit-loss', 'sales', 'tax-summary', 'stock', 'receivables'];
+const REPORTS = ['profit-loss', 'sales', 'tax-summary', 'stock', 'receivables', 'purchases', 'parties', 'invoices'];
 
 async function table(db, business, report, { from, to, group = 'day' }) {
   const id = business.id;
@@ -54,6 +55,25 @@ async function table(db, business, report, { from, to, group = 'day' }) {
       `SELECT COALESCE(NULLIF(i.party_name,''),'Cash Customer') AS party, SUM(i.grand_total - i.amount_paid) AS due
          FROM invoices i WHERE i.business_id = $1 AND i.affects_books AND i.status IN ('unpaid','partial') GROUP BY 1 ORDER BY due DESC`, [id]);
     return { title: 'Receivables', columns: ['Customer', 'Amount due (Rs)'], rows: rows.map((r) => [r.party, rs(r.due)]) };
+  }
+  if (report === 'purchases') {
+    const { rows } = await db.query(
+      `SELECT p.bill_date::text AS d, p.bill_no, NULLIF(p.supplier_name,'') AS supplier, p.supplier_gstin, p.taxable_value, p.tax_total, p.grand_total, p.amount_paid, p.payment_status
+         FROM purchases p WHERE p.business_id = $1 AND p.status = 'active' AND p.bill_date BETWEEN $2 AND $3 ORDER BY p.bill_date, p.id`, [id, from, to]);
+    return { title: `Purchase register ${from} to ${to}`, columns: ['Date', 'Bill no', 'Supplier', 'Supplier GSTIN', 'Taxable (Rs)', 'GST (Rs)', 'Total (Rs)', 'Paid (Rs)', 'Status'],
+      rows: rows.map((r) => [r.d, r.bill_no, r.supplier || '', r.supplier_gstin || '', rs(r.taxable_value), rs(r.tax_total), rs(r.grand_total), rs(r.amount_paid), r.payment_status]) };
+  }
+  if (report === 'invoices') {
+    const { rows } = await db.query(
+      `SELECT i.invoice_date::text AS d, i.invoice_no, COALESCE(NULLIF(i.party_name,''),'Cash Customer') AS party, i.taxable_value, i.tax_total, i.grand_total, i.amount_paid, i.status
+         FROM invoices i WHERE i.business_id = $1 AND i.affects_books AND i.status <> 'cancelled' AND i.invoice_date BETWEEN $2 AND $3 ORDER BY i.invoice_date, i.id`, [id, from, to]);
+    return { title: `Sales register ${from} to ${to}`, columns: ['Date', 'Invoice no', 'Customer', 'Taxable (Rs)', 'GST (Rs)', 'Total (Rs)', 'Received (Rs)', 'Status'],
+      rows: rows.map((r) => [r.d, r.invoice_no, r.party, rs(r.taxable_value), rs(r.tax_total), rs(r.grand_total), rs(r.amount_paid), r.status]) };
+  }
+  if (report === 'parties') {
+    const { rows } = await db.query(`${PARTY_SELECT} WHERE p.business_id = $1 AND p.is_active ORDER BY lower(p.name)`, [id]);
+    return { title: 'Customers and suppliers', columns: ['Name', 'Type', 'Phone', 'Email', 'GSTIN', 'State', 'Billing address', 'Balance (Rs)'],
+      rows: rows.map(partyJson).map((p) => [p.name, p.type, p.phone || '', p.email || '', p.gstin || '', p.state || '', p.billing_address || '', rs(p.balance)]) };
   }
   throw Object.assign(new Error('Unknown report'), { status: 400 });
 }

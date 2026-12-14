@@ -16,8 +16,10 @@ class MetricStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Taller when the phone's text size is enlarged, so labels never overflow the card.
+    final scale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.6);
     return SizedBox(
-      height: 118,
+      height: 132 * scale,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: metrics.length,
@@ -35,7 +37,7 @@ class _MetricCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 190,
+      width: 200,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: GPColors.surface,
@@ -57,13 +59,22 @@ class _MetricCard extends StatelessWidget {
                 child: Icon(m.icon, size: 20),
               ),
               const SizedBox(width: 10),
-              Expanded(child: Text(m.label, style: const TextStyle(fontWeight: FontWeight.w800))),
+              Expanded(
+                child: Text(m.label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, height: 1.15)),
+              ),
             ],
           ),
           const Spacer(),
-          Text(m.value, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(m.value, maxLines: 1, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+          ),
           const SizedBox(height: 4),
-          Text(m.sub, style: TextStyle(color: GPColors.ink2)),
+          Text(m.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: GPColors.ink2)),
         ],
       ),
     );

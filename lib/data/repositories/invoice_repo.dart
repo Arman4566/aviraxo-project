@@ -117,4 +117,48 @@ class InvoiceRepo {
     await refreshAfterChange();
     return InvoiceEntity.fromJson(r['invoice'] as Map<String, dynamic>);
   }
+
+  /// Edits an existing invoice. The server redoes the GST maths, puts the old stock back, takes the new stock,
+  /// fixes the customer's balance and writes an audit entry. Throws the server's reason when it is refused
+  /// (cancelled invoice, locked books, not enough stock, total below what was already received...).
+  Future<InvoiceEntity> update(
+    int id, {
+    required DateTime date,
+    DateTime? dueDate,
+    required String paymentMethod,
+    required bool gstEnabled,
+    required String notes,
+    required String terms,
+    required bool cashCustomer,
+    int? partyId,
+    required List<InvoiceLineEntity> lines,
+  }) async {
+    final body = <String, dynamic>{
+      'party_id': partyId,
+      'cash_customer': cashCustomer,
+      'invoice_date': _ymd(date),
+      'due_date': dueDate == null ? null : _ymd(dueDate),
+      'payment_method': paymentMethod,
+      'gst_enabled': gstEnabled,
+      'notes': notes,
+      'terms': terms,
+      'lines': lines
+          .map((l) => {
+                'item_id': l.itemId,
+                'name': l.name,
+                'unit': l.unit,
+                'hsn': l.hsn,
+                'gst_slab': l.gstSlab,
+                'qty': l.qty,
+                'rate': toPaise(l.rate),
+                'discount_is_percent': l.discountIsPercent,
+                'discount_value': l.discountIsPercent ? l.discountValue : toPaise(l.discountValue),
+                'tax_inclusive': false,
+              })
+          .toList(),
+    };
+    final r = await ApiClient.I.put('/invoices/$id', body);
+    await refreshAfterChange();
+    return InvoiceEntity.fromJson(r['invoice'] as Map<String, dynamic>);
+  }
 }

@@ -7,6 +7,7 @@ import 'export_sheet.dart';
 import '../data/repositories/extras_repo.dart';
 import '../data/repositories/receivables_repo.dart' show ymd;
 import '../l10n/strings.dart';
+import '../theme/gp_colors.dart';
 
 /// Profit & loss, cash flow and GST working figures for a chosen period.
 /// GST figures are working numbers to help fill the return, not a filed return; ITC is estimated from expense GST.
@@ -59,7 +60,7 @@ class _FinanceReportsScreenState extends State<FinanceReportsScreen> {
         ));
         out.addAll(_render(Map<String, dynamic>.from(v), depth + 1));
       } else if (v is num) {
-        final isCount = k.contains('count') || k.contains('days') || k.endsWith('_no') || k == 'rate';
+        final isCount = k.contains('count') || k.endsWith('bills') || k == 'invoices' || k == 'invoice_count' || k.contains('days') || k.endsWith('_no') || k == 'rate';
         out.add(Padding(
           padding: EdgeInsets.only(left: depth * 8.0),
           child: ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(label), trailing: Text(isCount ? '$v' : inr(v), style: const TextStyle(fontWeight: FontWeight.w800))),
@@ -114,7 +115,44 @@ class _FinanceReportsScreenState extends State<FinanceReportsScreen> {
           builder: (context, snap) {
             if (snap.connectionState != ConnectionState.done) return const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
             if (snap.hasError) return Padding(padding: const EdgeInsets.all(16), child: Text('${snap.error}'.replaceFirst('Exception: ', '')));
-            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: _render(snap.data!));
+            final data = snap.data!;
+            if (_report == 'profit-loss' && data['has_data'] == false) {
+              return Container(
+                margin: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: GPColors.tint,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: GPColors.line),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Row(children: [
+                    Icon(Icons.info_outline_rounded, size: 20),
+                    SizedBox(width: 8),
+                    Expanded(child: Text('Nothing to report for this period', style: TextStyle(fontWeight: FontWeight.w900))),
+                  ]),
+                  const SizedBox(height: 8),
+                  Text(
+                    'No sales, expenses, other income or purchase bills were recorded from ${ymd(_from)} to ${ymd(_to)}, '
+                    'so there is no profit or loss to show. This is not an error. '
+                    'Try a wider date range, and check that cancelled invoices are not the only ones in this period.',
+                    style: TextStyle(color: GPColors.ink2),
+                  ),
+                ]),
+              );
+            }
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (_report == 'profit-loss' && (data['purchases_bought'] ?? 0) is num && (data['purchases_bought'] as num) > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Purchase bills of ${inr(data['purchases_bought'] as num)} in this period are stock bought, not an expense. '
+                    'Profit counts only the cost of goods actually sold.',
+                    style: TextStyle(color: GPColors.ink2, fontSize: 12),
+                  ),
+                ),
+              ..._render(data),
+            ]);
           },
         ),
         if (_report.startsWith('gstr')) const Padding(padding: EdgeInsets.only(top: 16), child: Text('Working figures to help you file. Check them with your CA before filing.')),

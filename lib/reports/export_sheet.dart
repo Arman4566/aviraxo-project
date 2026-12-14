@@ -134,7 +134,7 @@ class _ExportSheetState extends State<_ExportSheet> {
           headers: columns,
           data: rows,
           headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10, color: PdfColors.white),
-          headerDecoration: const pw.BoxDecoration(color: PdfColors.blue700),
+          headerDecoration: const pw.BoxDecoration(color: PdfColors.orange700),
           cellStyle: const pw.TextStyle(fontSize: 9.5),
           cellAlignments: {for (var i = 1; i < columns.length; i++) i: pw.Alignment.centerRight},
           oddRowDecoration: const pw.BoxDecoration(color: PdfColors.grey100),

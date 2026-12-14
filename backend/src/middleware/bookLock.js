@@ -11,7 +11,7 @@ const lockOf = (business) => {
 };
 
 /**
- * kind: 'invoices' | 'payments' | 'expenses'. Returns middleware that rejects write requests whose date is locked.
+ * kind: 'invoices' | 'purchases' | 'payments' | 'expenses'. Returns middleware that rejects write requests whose date is locked.
  * `lookup` is injectable for tests.
  */
 function bookLock(kind, { lookup } = {}) {
@@ -28,9 +28,17 @@ function bookLock(kind, { lookup } = {}) {
       if (kind === 'invoices') {
         if (req.method === 'POST' && req.path === '/') dates.push(body.invoice_date || todayIST());
         else if (idMatch && /\/convert$/.test(req.path)) dates.push(body.invoice_date || todayIST());
-        if (idMatch && /\/cancel$/.test(req.path)) {
+        if (idMatch && (/\/cancel$/.test(req.path) || req.method === 'PUT')) {
           const { rows } = await q('SELECT invoice_date::text AS d FROM invoices WHERE id = $1 AND business_id = $2', [Number(idMatch[1]), req.business.id]);
           if (rows[0]) dates.push(rows[0].d.slice(0, 10));
+          if (req.method === 'PUT' && body.invoice_date) dates.push(body.invoice_date);   // cannot move an invoice INTO a locked period either
+        }
+      } else if (kind === 'purchases') {
+        if (req.method === 'POST' && req.path === '/') dates.push(body.bill_date || todayIST());
+        if (idMatch && (req.method === 'PUT' || /\/(cancel|payment)$/.test(req.path))) {
+          const { rows } = await q('SELECT bill_date::text AS d FROM purchases WHERE id = $1 AND business_id = $2', [Number(idMatch[1]), req.business.id]);
+          if (rows[0]) dates.push(rows[0].d.slice(0, 10));
+          if (req.method === 'PUT' && body.bill_date) dates.push(body.bill_date);
         }
       } else if (kind === 'payments') {
         if (req.method === 'POST') dates.push(body.payment_date || todayIST());

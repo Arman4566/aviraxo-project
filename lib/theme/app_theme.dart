@@ -26,7 +26,7 @@ class AppTheme {
   static ThemeData build() {
     final dark = GPColors.dark;
     final brightness = dark ? Brightness.dark : Brightness.light;
-    final scheme = ColorScheme.fromSeed(seedColor: const Color(0xFF2563EB), brightness: brightness).copyWith(
+    final scheme = ColorScheme.fromSeed(seedColor: const Color(0xFFEA580C), brightness: brightness).copyWith(
       primary: GPColors.primary,
       onPrimary: GPColors.onPrimary,
       secondary: GPColors.accent,
@@ -182,14 +182,14 @@ class AppTheme {
         elevation: 0,
       ),
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : (dark ? const Color(0xFFCBD5E1) : Colors.white)),
-        trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? GPColors.primary : (dark ? const Color(0x55FFFFFF) : const Color(0x33475569))),
+        thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : (dark ? const Color(0xFFE7DCCB) : Colors.white)),
+        trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? GPColors.primary : (dark ? const Color(0x55FFFFFF) : const Color(0x3357534E))),
         trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: GPColors.primary),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: dark ? const Color(0xF2334155) : const Color(0xF20F172A),
+        backgroundColor: dark ? const Color(0xF24A3F30) : const Color(0xF21C1917),
         contentTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),

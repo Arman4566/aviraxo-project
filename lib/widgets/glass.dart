@@ -13,8 +13,8 @@ class GlassBackdrop extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = GPColors.dark;
     final base = d
-        ? const [Color(0xFF0B0F19), Color(0xFF0B0F19), Color(0xFF0D1220)]
-        : const [Color(0xFFF8FAFC), Color(0xFFF8FAFC), Color(0xFFF1F5F9)];
+        ? const [Color(0xFF17120C), Color(0xFF17120C), Color(0xFF1C160E)]
+        : const [Color(0xFFFFFBF2), Color(0xFFFFFBF2), Color(0xFFF4FBEA)];
     Widget glow(Alignment at, Color c, double radius) => DecoratedBox(
           decoration: BoxDecoration(gradient: RadialGradient(center: at, radius: radius, colors: [c, c.withValues(alpha: 0)])),
           child: const SizedBox.expand(),
@@ -24,9 +24,9 @@ class GlassBackdrop extends StatelessWidget {
         decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: base)),
         child: const SizedBox.expand(),
       ),
-      glow(const Alignment(0.9, -0.85), d ? const Color(0x182563EB) : const Color(0x0F2563EB), 0.9),
-      glow(const Alignment(-1.0, 0.75), d ? const Color(0x0C14B8A6) : const Color(0x0A14B8A6), 0.85),
-      glow(const Alignment(0.8, 1.0), d ? const Color(0x0C3B82F6) : const Color(0x082563EB), 0.7),
+      glow(const Alignment(0.9, -0.85), d ? const Color(0x18FB923C) : const Color(0x1FF59E0B), 0.9),
+      glow(const Alignment(-1.0, 0.75), d ? const Color(0x0C22C55E) : const Color(0x1422C55E), 0.85),
+      glow(const Alignment(0.8, 1.0), d ? const Color(0x0CEAB308) : const Color(0x0FEA580C), 0.7),
     ]);
   }
 }
