@@ -18,6 +18,7 @@ import '../../inventory/low_stock_screen.dart';
 import '../../insights/insights_screen.dart';
 import '../../reports/finance_reports_screen.dart';
 import 'backup_screen.dart';
+import 'data_transfer_screen.dart';
 import '../../recurring/recurring_screen.dart';
 
 class SettingsHomeScreen extends StatelessWidget {
@@ -122,6 +123,12 @@ class SettingsHomeScreen extends StatelessWidget {
             title: "Notifications",
             subtitle: "Alerts & reminders",
             onTap: () => _open(context, const NotificationsSettingsScreen()),
+          ),
+          SettingsTile(
+            icon: Icons.import_export_rounded,
+            title: "Import / Export",
+            subtitle: "All data to Excel, or add data from Excel",
+            onTap: () => _open(context, const DataTransferScreen()),
           ),
           SettingsTile(
             icon: Icons.palette_rounded,
