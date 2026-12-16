@@ -11,6 +11,7 @@ class StatementPdf {
     required String businessName,
     required PartyEntity party,
     required PartyLedger ledger,
+    String? periodLabel,
   }) async {
     String money(double v) => 'Rs ${v.toStringAsFixed(2)}';
     String date(DateTime d) => '${d.day.toString().padLeft(2, '0')}-${d.month.toString().padLeft(2, '0')}-${d.year}';
@@ -69,7 +70,7 @@ class StatementPdf {
           pw.Text(party.name, style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
           if (party.phone.isNotEmpty) pw.Text('Phone: ${party.phone}', style: const pw.TextStyle(fontSize: 10)),
           if (party.gstin.isNotEmpty) pw.Text('GSTIN: ${party.gstin}', style: const pw.TextStyle(fontSize: 10)),
-          pw.Text('As on ${date(today)}', style: const pw.TextStyle(fontSize: 10)),
+          pw.Text(periodLabel == null ? 'As on ${date(today)}' : '$periodLabel  (printed ${date(today)})', style: const pw.TextStyle(fontSize: 10)),
           pw.SizedBox(height: 12),
           pw.Table(
             border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),

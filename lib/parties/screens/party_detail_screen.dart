@@ -6,6 +6,7 @@ import 'package:printing/printing.dart';
 import '../../core/messenger.dart';
 import '../../data/local_db.dart';
 import '../pdf/statement_pdf.dart';
+import 'party_statement_screen.dart';
 import '../../data/models/party_entity.dart';
 import '../../data/repositories/party_repo.dart';
 import '../../data/repositories/workspace_repo.dart';
@@ -116,6 +117,13 @@ class _PartyDetailScreenState extends State<PartyDetailScreen> {
   String _d(DateTime d) =>
       '${d.day.toString().padLeft(2, '0')}-${d.month.toString().padLeft(2, '0')}-${d.year}';
 
+  Future<void> _openStatement() async {
+    final p = _party;
+    if (p == null) return;
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => PartyStatementScreen(party: p)));
+    await _load();
+  }
+
   Future<void> _shareStatement() async {
     final p = _party;
     final l = _ledger;
@@ -151,9 +159,11 @@ class _PartyDetailScreenState extends State<PartyDetailScreen> {
           PopupMenuButton<String>(
             onSelected: (v) {
               if (v == "delete") _delete(party);
+              if (v == "view") _openStatement();
               if (v == "statement") _shareStatement();
             },
             itemBuilder: (_) => const [
+              PopupMenuItem(value: "view", child: Text("View statement")),
               PopupMenuItem(value: "statement", child: Text("Share statement (PDF)")),
               PopupMenuItem(value: "delete", child: Text("Delete")),
             ],
@@ -190,6 +200,12 @@ class _PartyDetailScreenState extends State<PartyDetailScreen> {
                     ],
                     const SizedBox(height: 10),
                     DueBadge(party: party),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: _openStatement,
+                      icon: const Icon(Icons.description_rounded, size: 18),
+                      label: const Text("View statement"),
+                    ),
                   ],
                 ),
               ),

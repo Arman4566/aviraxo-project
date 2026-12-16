@@ -9,7 +9,7 @@ import '../widgets/party_filters_sheet.dart';
 import '../../core/responsive.dart';
 import '../../reports/export_sheet.dart';
 
-class PartiesListScreen extends StatelessWidget {
+class PartiesListScreen extends StatefulWidget {
   final bool isRetail;
   final List<PartyModel> parties;
   final String search;
@@ -28,11 +28,33 @@ class PartiesListScreen extends StatelessWidget {
   });
 
   @override
+  State<PartiesListScreen> createState() => _PartiesListScreenState();
+}
+
+class _PartiesListScreenState extends State<PartiesListScreen> {
+  PartyFilters _filters = const PartyFilters();
+
+  bool get isRetail => widget.isRetail;
+  String get search => widget.search;
+  ValueChanged<String> get onSearch => widget.onSearch;
+  VoidCallback get onAdd => widget.onAdd;
+  ValueChanged<PartyModel> get onOpen => widget.onOpen;
+
+  Future<void> _openFilters() async {
+    final picked = await showGlassSheet<PartyFilters>(
+      context: context,
+      builder: (_) => PartyFiltersSheet(initial: _filters),
+    );
+    if (picked != null && mounted) setState(() => _filters = picked);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final filtered = parties.where((p) {
-      if (search.isEmpty) return true;
-      return p.name.toLowerCase().contains(search.toLowerCase()) ||
-          p.phone.contains(search);
+    final q = search.trim().toLowerCase();
+    final filtered = widget.parties.where((p) {
+      if (!_filters.matches(p)) return false;
+      if (q.isEmpty) return true;
+      return p.name.toLowerCase().contains(q) || p.phone.contains(q);
     }).toList();
 
     return Scaffold(
@@ -50,10 +72,13 @@ class PartiesListScreen extends StatelessWidget {
                         TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.filter_list_rounded),
-                    onPressed: () => showGlassSheet(
-                      context: context,
-                      builder: (_) => const PartyFiltersSheet(),),
+                    tooltip: 'Filters',
+                    icon: Badge(
+                      isLabelVisible: _filters.isActive,
+                      label: Text('${_filters.count}'),
+                      child: const Icon(Icons.filter_list_rounded),
+                    ),
+                    onPressed: _openFilters,
                   ),
                   const ExportButton(spec: ExportSpec('parties', 'Customers & suppliers', hasRange: false)),
                   const SizedBox(width: 2),
@@ -88,7 +113,9 @@ class PartiesListScreen extends StatelessWidget {
 
             Expanded(
               child: filtered.isEmpty
-                  ? _EmptyState(onAdd: onAdd)
+                  ? (_filters.isActive || q.isNotEmpty) && widget.parties.isNotEmpty
+                      ? _NoMatch(onClear: () => setState(() => _filters = const PartyFilters()), filtered: _filters.isActive)
+                      : _EmptyState(onAdd: onAdd)
                   : ListView.separated(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 itemCount: filtered.length,
@@ -105,6 +132,29 @@ class PartiesListScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _NoMatch extends StatelessWidget {
+  final VoidCallback onClear;
+  final bool filtered;
+  const _NoMatch({required this.onClear, required this.filtered});
+
+  @override
+  Widget build(BuildContext context) {
+    return ScrollCenter(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.search_off_rounded, size: 44),
+        const SizedBox(height: 10),
+        const Text("No parties match", style: TextStyle(fontWeight: FontWeight.w900)),
+        const SizedBox(height: 6),
+        Text(filtered ? "Try removing a filter or changing the search." : "Try a different name or phone number.", style: TextStyle(color: GPColors.ink2)),
+        if (filtered) ...[
+          const SizedBox(height: 12),
+          OutlinedButton(onPressed: onClear, child: const Text("Clear filters")),
+        ],
+      ]),
     );
   }
 }
