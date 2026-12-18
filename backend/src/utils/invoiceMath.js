@@ -11,7 +11,12 @@
  *   tax is 0 when GST is not enabled for the invoice
  *   intra-state: cgst = floor(tax / 2), sgst = tax - cgst   (cgst + sgst == tax exactly)
  *   inter-state: igst = tax
- *   line_total = taxable + tax
+ *   cess     = round(taxable * cess_rate / 100) + additional_cess (flat paise typed on the line); 0 when GST is off
+ *   line_total = taxable + tax + cess
+ * Invoice level (all optional, default 0):
+ *   TCS = round(sum(line_total) * tcs_rate / 100)   collected from the buyer, so it is ADDED to the total
+ *   TDS = round(sum(taxable)    * tds_rate / 100)   deducted by the buyer, so it is SUBTRACTED from the total
+ *   grand_total = sum(line_total) + TCS - TDS
  * Invoice totals are plain sums; there is no rupee round-off, so what the preview shows is what is saved.
  */
 const { badRequest } = require('./errors');
@@ -19,9 +24,11 @@ const { badRequest } = require('./errors');
 const round = (n) => Math.round(n);
 
 function computeLine(line, { gstEnabled, interstate }) {
-  const { qty, rate, discount_is_percent = true, discount_value = 0, gst_slab = 0, tax_inclusive = false } = line;
+  const { qty, rate, discount_is_percent = true, discount_value = 0, gst_slab = 0, tax_inclusive = false, cess_rate = 0, additional_cess = 0 } = line;
   if (!(qty > 0)) throw badRequest('qty must be greater than 0');
   if (!Number.isInteger(rate) || rate < 0) throw badRequest('rate must be a non-negative integer (paise)');
+  if (!(cess_rate >= 0 && cess_rate <= 100)) throw badRequest('cess percent must be between 0 and 100');
+  if (!Number.isInteger(additional_cess) || additional_cess < 0) throw badRequest('additional cess must be a non-negative integer (paise)');
   if (!(discount_value >= 0)) throw badRequest('discount cannot be negative');
   if (discount_is_percent && discount_value > 100) throw badRequest('discount percent cannot exceed 100');
   if (!discount_is_percent && !Number.isInteger(discount_value)) throw badRequest('flat discount must be an integer (paise)');
@@ -41,6 +48,8 @@ function computeLine(line, { gstEnabled, interstate }) {
     tax = round((taxable * slab) / 100);
   }
 
+  const cess = gstEnabled ? round((taxable * cess_rate) / 100) + additional_cess : 0;
+
   let cgst = 0, sgst = 0, igst = 0;
   if (interstate) {
     igst = tax;
@@ -55,13 +64,19 @@ function computeLine(line, { gstEnabled, interstate }) {
     taxable_value: taxable,
     tax_amount: tax,
     cgst, sgst, igst,
-    line_total: taxable + tax,
+    cess_amount: cess,
+    line_total: taxable + tax + cess,
   };
 }
 
-function computeInvoice(lines, { gstEnabled, interstate }) {
+function computeInvoice(lines, { gstEnabled, interstate, tcsRate = 0, tdsRate = 0 }) {
+  if (!(tcsRate >= 0 && tcsRate <= 100)) throw badRequest('TCS percent must be between 0 and 100');
+  if (!(tdsRate >= 0 && tdsRate <= 100)) throw badRequest('TDS percent must be between 0 and 100');
   const computed = lines.map((l) => computeLine(l, { gstEnabled, interstate }));
   const sum = (k) => computed.reduce((a, c) => a + c[k], 0);
+  const linesTotal = sum('line_total');
+  const tcs = round((linesTotal * tcsRate) / 100);
+  const tds = round((sum('taxable_value') * tdsRate) / 100);
   return {
     lines: computed,
     subtotal: sum('line_base'),
@@ -71,7 +86,10 @@ function computeInvoice(lines, { gstEnabled, interstate }) {
     cgst: sum('cgst'),
     sgst: sum('sgst'),
     igst: sum('igst'),
-    grand_total: sum('line_total'),
+    cess_total: sum('cess_amount'),
+    tcs_amount: tcs,
+    tds_amount: tds,
+    grand_total: linesTotal + tcs - tds,
   };
 }
 

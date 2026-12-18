@@ -54,6 +54,18 @@ class InvoiceEntity {
   bool isInterstate = false;
   String cancelReason = '';
 
+  // Sale details
+  int? godownId;
+  String godownName = '';
+  String paymentTerms = '';
+  String eWayBillNo = '';
+  bool reverseCharge = false;
+  double cessTotal = 0;
+  double tcsRate = 0;
+  double tcsAmount = 0;
+  double tdsRate = 0;
+  double tdsAmount = 0;
+
   List<InvoiceLineEntity> lines = [];
   List<InvoicePaymentEntity> payments = [];
 
@@ -102,6 +114,16 @@ class InvoiceEntity {
     e.gstEnabled = (j['gst_enabled'] ?? false) as bool;
     e.isInterstate = (j['is_interstate'] ?? false) as bool;
     e.cancelReason = (j['cancel_reason'] ?? '') as String;
+    e.godownId = (j['godown_id'] as num?)?.toInt();
+    e.godownName = (j['godown_name'] ?? '') as String;
+    e.paymentTerms = (j['payment_terms'] ?? '') as String;
+    e.eWayBillNo = (j['e_way_bill_no'] ?? '') as String;
+    e.reverseCharge = (j['reverse_charge'] ?? false) as bool;
+    e.cessTotal = r('cess_total');
+    e.tcsRate = ((j['tcs_rate'] ?? 0) as num).toDouble();
+    e.tcsAmount = r('tcs_amount');
+    e.tdsRate = ((j['tds_rate'] ?? 0) as num).toDouble();
+    e.tdsAmount = r('tds_amount');
     e.lines = ((j['lines'] as List?) ?? const [])
         .map((x) => InvoiceLineEntity.fromJson(x as Map<String, dynamic>))
         .toList();
@@ -135,6 +157,18 @@ class InvoiceLineEntity {
   double igst = 0;
   double lineTotal = 0;
 
+  // Vyapar-style line details
+  bool taxInclusive = false;
+  double mrp = 0;
+  String batchNo = '';
+  String mfgDate = ''; // YYYY-MM-DD or ''
+  String expDate = '';
+  String modelNo = '';
+  String size = '';
+  double cessRate = 0;
+  double additionalCess = 0; // rupees
+  double cessAmount = 0;
+
   InvoiceLineEntity();
 
   factory InvoiceLineEntity.fromJson(Map<String, dynamic> j) {
@@ -160,6 +194,16 @@ class InvoiceLineEntity {
     l.sgst = r('sgst');
     l.igst = r('igst');
     l.lineTotal = r('line_total');
+    l.taxInclusive = (j['tax_inclusive'] ?? false) as bool;
+    l.mrp = r('mrp');
+    l.batchNo = (j['batch_no'] ?? '') as String;
+    l.mfgDate = j['mfg_date'] == null ? '' : '${j['mfg_date']}'.substring(0, 10);
+    l.expDate = j['exp_date'] == null ? '' : '${j['exp_date']}'.substring(0, 10);
+    l.modelNo = (j['model_no'] ?? '') as String;
+    l.size = (j['size'] ?? '') as String;
+    l.cessRate = ((j['cess_rate'] ?? 0) as num).toDouble();
+    l.additionalCess = r('additional_cess');
+    l.cessAmount = r('cess_amount');
     return l;
   }
 }

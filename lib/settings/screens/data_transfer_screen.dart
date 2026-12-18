@@ -96,9 +96,26 @@ class _DataTransferScreenState extends State<DataTransferScreen> {
 
   Future<void> _pick() async {
     if (_busy) return;
-    final res = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['xlsx', 'csv'], withData: true);
+    // Any file type is offered on purpose: with a type filter Android hides Excel files that other apps saved with an
+    // unusual type (WhatsApp, Downloads, email). The extension is checked after the file is chosen.
+    FilePickerResult? res;
+    try {
+      res = await FilePicker.platform.pickFiles(type: FileType.any, withData: true);
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Could not open the file picker: ${e.toString().replaceFirst('Exception: ', '')}');
+      return;
+    }
     final f = res?.files.single;
-    if (f == null || f.bytes == null) return;
+    if (f == null) return;
+    final lower = f.name.toLowerCase();
+    if (!lower.endsWith('.xlsx') && !lower.endsWith('.csv')) {
+      setState(() => _error = 'Please choose an Excel (.xlsx) or CSV file. "${f.name}" is a different type. If your file is .xls, open it in Excel or Google Sheets and save it as .xlsx first.');
+      return;
+    }
+    if (f.bytes == null) {
+      setState(() => _error = 'Could not read that file. Move it to your phone\'s Downloads folder and choose it again.');
+      return;
+    }
     if (f.bytes!.length > 5 * 1024 * 1024) {
       setState(() => _error = 'That file is bigger than 5 MB. Split it into smaller files.');
       return;

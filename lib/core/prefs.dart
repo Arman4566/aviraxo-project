@@ -10,6 +10,9 @@ class AppPrefs {
   final ValueNotifier<String> language = ValueNotifier<String>('en');
   final ValueNotifier<ThemeMode> themeMode = ValueNotifier<ThemeMode>(ThemeMode.light);
 
+  /// 'standard', 'trending' or 'modern' (Settings > General > Change theme style): the accent colour family.
+  final ValueNotifier<String> uiStyle = ValueNotifier<String>('standard');
+
   /// Id of the firm the user is working in (sent as X-Business-Id). Null = the oldest firm.
   String? businessId;
 
@@ -22,6 +25,13 @@ class AppPrefs {
       _ => ThemeMode.light,
     };
     I.businessId = sp.getString('pref_business_id');
+    final st = sp.getString('pref_ui_style');
+    I.uiStyle.value = (st == 'trending' || st == 'modern') ? st! : 'standard';
+  }
+
+  Future<void> setUiStyle(String style) async {
+    uiStyle.value = style;
+    (await SharedPreferences.getInstance()).setString('pref_ui_style', style);
   }
 
   Future<void> setLanguage(String code) async {

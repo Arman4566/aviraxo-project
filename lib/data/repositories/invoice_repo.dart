@@ -10,6 +10,29 @@ import 'party_repo.dart';
 String _ymd(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+Map<String, dynamic> _extraLine({
+  required bool taxInclusive,
+  required double mrp,
+  required String batchNo,
+  required String? mfgDate,
+  required String? expDate,
+  required String modelNo,
+  required String size,
+  required double cessRate,
+  required double additionalCess,
+}) =>
+    {
+      'tax_inclusive': taxInclusive,
+      'mrp': toPaise(mrp),
+      'batch_no': batchNo,
+      'mfg_date': (mfgDate == null || mfgDate.isEmpty) ? null : mfgDate,
+      'exp_date': (expDate == null || expDate.isEmpty) ? null : expDate,
+      'model_no': modelNo,
+      'size': size,
+      'cess_rate': cessRate,
+      'additional_cess': toPaise(additionalCess),
+    };
+
 /// Invoices are created and numbered by the server, which also does all the maths
 /// (GST split, totals), moves stock and updates the customer's balance.
 class InvoiceRepo {
@@ -88,6 +111,12 @@ class InvoiceRepo {
       'gst_enabled': gstEnabled,
       'notes': draft.notes,
       'terms': draft.terms,
+      'godown_id': draft.godownId,
+      if (draft.paymentMethod == 'Credit') 'payment_terms': draft.paymentTerms,
+      'e_way_bill_no': draft.eWayBillNo.trim(),
+      'reverse_charge': draft.reverseCharge,
+      'tcs_rate': draft.tcsRate,
+      'tds_rate': draft.tdsRate,
       'lines': draft.lines
           .map((l) => {
                 'item_id': l.item.itemId,
@@ -99,7 +128,17 @@ class InvoiceRepo {
                 'rate': toPaise(l.rate),
                 'discount_is_percent': l.discountIsPercent,
                 'discount_value': l.discountIsPercent ? l.discountValue : toPaise(l.discountValue),
-                'tax_inclusive': false,
+                ..._extraLine(
+                  taxInclusive: l.taxInclusive,
+                  mrp: l.mrp,
+                  batchNo: l.batchNo,
+                  mfgDate: l.mfgDate == null ? null : _ymd(l.mfgDate!),
+                  expDate: l.expDate == null ? null : _ymd(l.expDate!),
+                  modelNo: l.modelNo,
+                  size: l.size,
+                  cessRate: l.cessRate,
+                  additionalCess: l.additionalCess,
+                ),
               })
           .toList(),
     };
@@ -132,6 +171,12 @@ class InvoiceRepo {
     required bool cashCustomer,
     int? partyId,
     required List<InvoiceLineEntity> lines,
+    int? godownId,
+    String? paymentTerms,
+    String? eWayBillNo,
+    bool? reverseCharge,
+    double tcsRate = 0,
+    double tdsRate = 0,
   }) async {
     final body = <String, dynamic>{
       'party_id': partyId,
@@ -142,6 +187,12 @@ class InvoiceRepo {
       'gst_enabled': gstEnabled,
       'notes': notes,
       'terms': terms,
+      if (godownId != null) 'godown_id': godownId,
+      if (paymentTerms != null) 'payment_terms': paymentTerms,
+      if (eWayBillNo != null) 'e_way_bill_no': eWayBillNo,
+      if (reverseCharge != null) 'reverse_charge': reverseCharge,
+      'tcs_rate': tcsRate,
+      'tds_rate': tdsRate,
       'lines': lines
           .map((l) => {
                 'item_id': l.itemId,
@@ -153,7 +204,17 @@ class InvoiceRepo {
                 'rate': toPaise(l.rate),
                 'discount_is_percent': l.discountIsPercent,
                 'discount_value': l.discountIsPercent ? l.discountValue : toPaise(l.discountValue),
-                'tax_inclusive': false,
+                ..._extraLine(
+                  taxInclusive: l.taxInclusive,
+                  mrp: l.mrp,
+                  batchNo: l.batchNo,
+                  mfgDate: l.mfgDate,
+                  expDate: l.expDate,
+                  modelNo: l.modelNo,
+                  size: l.size,
+                  cessRate: l.cessRate,
+                  additionalCess: l.additionalCess,
+                ),
               })
           .toList(),
     };

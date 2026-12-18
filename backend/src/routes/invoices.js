@@ -21,7 +21,15 @@ const lineSchema = z.object({
   rate: z.number().int().min(0),                              // paise
   discount_is_percent: z.boolean().default(true),
   discount_value: z.number().min(0).default(0),              // percent, or paise when flat
-  tax_inclusive: z.boolean().default(false),
+  tax_inclusive: z.boolean().default(false),                  // rate was typed "with tax"
+  mrp: z.number().int().min(0).default(0),                    // paise
+  batch_no: z.string().trim().max(60).default(''),
+  mfg_date: isoDate.nullable().optional(),
+  exp_date: isoDate.nullable().optional(),
+  model_no: z.string().trim().max(60).default(''),
+  size: z.string().trim().max(40).default(''),
+  cess_rate: z.number().min(0).max(100).default(0),           // % of taxable value
+  additional_cess: z.number().int().min(0).default(0),        // flat paise on the line
 });
 const createSchema = z.object({
   doc_type: z.enum(DOC_TYPES),
@@ -32,6 +40,12 @@ const createSchema = z.object({
   payment_method: z.string().trim().max(40).default('Cash'),
   paid_amount: z.number().int().min(0).optional(),           // default: full amount, or nothing for Credit
   gst_enabled: z.boolean().default(false),
+  godown_id: z.number().int().positive().nullable().optional(),
+  payment_terms: z.string().trim().max(40).optional(),          // 'Net 30' ...: sets the due date when none is given
+  e_way_bill_no: z.string().trim().regex(/^(\d{12})?$/, 'E-Way Bill No. must be 12 digits').optional(),
+  reverse_charge: z.boolean().optional(),
+  tcs_rate: z.number().min(0).max(100).default(0),
+  tds_rate: z.number().min(0).max(100).default(0),
   client_ref: z.string().trim().min(8).max(64).optional(),   // offline billing: makes a retried push idempotent
   notes: z.string().max(1000).default(''),
   terms: z.string().max(2000).default(''),

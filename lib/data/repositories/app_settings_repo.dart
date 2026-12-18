@@ -2,6 +2,7 @@ import '../local_db.dart';
 import '../models/app_settings.dart';
 import '../../core/messenger.dart';
 import 'business_sync.dart';
+import '../../core/money.dart';
 
 class AppSettingsRepo {
   AppSettingsRepo._();
@@ -9,7 +10,11 @@ class AppSettingsRepo {
 
   Future<AppSettings> getSettings() async {
     final existing = await LocalDb.I.getSettings();
-    if (existing != null) return existing;
+    if (existing != null) {
+      MoneyConfig.apply(existing.decimalPlaces);
+      DateFmt.apply(existing.dateFormat);
+      return existing;
+    }
 
     final fresh = AppSettings()
       ..id = 0
@@ -30,6 +35,8 @@ class AppSettingsRepo {
   Future<void> update(void Function(AppSettings s) mutate) async {
     final s = await getSettings();
     mutate(s);
+    MoneyConfig.apply(s.decimalPlaces);
+    DateFmt.apply(s.dateFormat);
     await LocalDb.I.putSettings(s);
 
     // Keep the server copy in step (needed e.g. for "allow negative stock", which the server enforces).

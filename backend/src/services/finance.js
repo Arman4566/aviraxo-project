@@ -66,6 +66,8 @@ async function cashAndBank(db, business) {
         SELECT mode, amount AS inflow, 0 AS outflow FROM payments WHERE business_id = $1 AND direction = 'in'
         UNION ALL SELECT mode, 0, amount FROM payments WHERE business_id = $1 AND direction = 'out'
         UNION ALL SELECT mode, CASE WHEN kind = 'income' THEN amount ELSE 0 END, CASE WHEN kind = 'expense' THEN amount ELSE 0 END FROM expenses WHERE business_id = $1
+        UNION ALL SELECT 'cash', CASE WHEN kind IN ('add','bank_to_cash') THEN amount ELSE 0 END, CASE WHEN kind IN ('reduce','cash_to_bank') THEN amount ELSE 0 END FROM cash_adjustments WHERE business_id = $1
+        UNION ALL SELECT 'bank', CASE WHEN kind = 'cash_to_bank' THEN amount ELSE 0 END, CASE WHEN kind = 'bank_to_cash' THEN amount ELSE 0 END FROM cash_adjustments WHERE business_id = $1 AND kind IN ('cash_to_bank','bank_to_cash')
      ) x GROUP BY mode`, [business.id]);
   const opening = (business.settings && business.settings.openingBalances) || {};
   const by = new Map(rows.map((r) => [r.mode, r]));
@@ -85,6 +87,7 @@ async function cashFlow(db, businessId, { from, to }) {
          SELECT payment_date AS d, amount AS inflow, 0 AS outflow FROM payments WHERE business_id = $1 AND direction = 'in'
          UNION ALL SELECT payment_date, 0, amount FROM payments WHERE business_id = $1 AND direction = 'out'
          UNION ALL SELECT entry_date, CASE WHEN kind = 'income' THEN amount ELSE 0 END, CASE WHEN kind = 'expense' THEN amount ELSE 0 END FROM expenses WHERE business_id = $1
+         UNION ALL SELECT entry_date, CASE WHEN kind = 'add' THEN amount ELSE 0 END, CASE WHEN kind = 'reduce' THEN amount ELSE 0 END FROM cash_adjustments WHERE business_id = $1 AND kind IN ('add','reduce')
        ) x WHERE d BETWEEN $2 AND $3 GROUP BY d ORDER BY d`, [businessId, from, to]);
   const days = rows.map((r) => ({ day: r.day, money_in: n(r.money_in), money_out: n(r.money_out), net: n(r.money_in) - n(r.money_out) }));
   const t = (k) => days.reduce((s, d) => s + d[k], 0);

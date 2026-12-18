@@ -4,7 +4,7 @@
 
     flutter pub get
     flutter analyze
-    flutter run --dart-define=API_BASE_URL=https://your-backend
+    flutter run --dart-define=API_BASE_URL=https://aviraxo-project.onrender.com
 
 Expect a few small analyzer fixes (imports, nullability). Run `npm run migrate` on the backend first.
 

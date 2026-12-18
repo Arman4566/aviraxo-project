@@ -5,6 +5,8 @@ import '../../../widgets/barcode_scanner_page.dart';
 import '../../../core/messenger.dart';
 import '../../../models/onboarding_data.dart';
 import '../../../theme/gp_colors.dart';
+import '../../../core/money.dart';
+import '../../../data/models/app_settings.dart';
 
 import '../../../data/models/item_entity.dart';
 import '../../../data/repositories/inventory_repo.dart';
@@ -18,10 +20,14 @@ class InvAddItemSheet extends StatefulWidget {
   final OnboardingData onboarding;
   final bool gstEnabled;
 
+  /// Settings (Additional CESS switch ...). Null = defaults.
+  final AppSettings? prefs;
+
   const InvAddItemSheet({
     super.key,
     required this.onboarding,
     required this.gstEnabled,
+    this.prefs,
   });
 
   @override
@@ -40,6 +46,100 @@ class _InvAddItemSheetState extends State<InvAddItemSheet> {
   bool _discPercent = true;
   double _discVal = 0;
 
+  // Vyapar-style details
+  bool _inclusive = false; // rate typed "with tax"
+  final _mrpCtl = TextEditingController();
+  final _batchCtl = TextEditingController();
+  final _modelCtl = TextEditingController();
+  final _sizeCtl = TextEditingController();
+  final _cessRateCtl = TextEditingController();
+  final _addCessCtl = TextEditingController();
+  DateTime? _mfg;
+  DateTime? _exp;
+
+  // Discount: % and ₹ are shown together and stay linked (typing one fills the other)
+  final _discPctCtl = TextEditingController();
+  final _discAmtCtl = TextEditingController();
+
+  // Tax % picked in the dropdown (null = the item's own GST rate)
+  int? _slabOverride;
+
+  double get _base => _qty * _rate;
+
+  /// After qty, rate or either discount field changed: refresh the other discount field.
+  void _syncDisc({bool fromPct = false, bool fromAmt = false}) {
+    if (fromAmt) {
+      _discPercent = false;
+      _discVal = double.tryParse(_discAmtCtl.text.trim()) ?? 0;
+      _discPctCtl.text = (_discVal > 0 && _base > 0) ? (_discVal * 100 / _base).toStringAsFixed(2) : '';
+    } else {
+      if (fromPct) {
+        _discPercent = true;
+        _discVal = double.tryParse(_discPctCtl.text.trim()) ?? 0;
+      }
+      if (_discPercent) {
+        _discAmtCtl.text = (_discVal > 0 && _base > 0) ? (_base * _discVal / 100).toStringAsFixed(2) : '';
+      } else if (_base > 0) {
+        _discPctCtl.text = _discVal > 0 ? (_discVal * 100 / _base).toStringAsFixed(2) : '';
+      }
+    }
+  }
+
+  bool get _cessOn => widget.gstEnabled && (widget.prefs?.additionalCess ?? true);
+
+  double _num(TextEditingController c) => double.tryParse(c.text.trim()) ?? 0;
+
+  Future<void> _pickDate(bool mfg) async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: (mfg ? _mfg : _exp) ?? now,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null) setState(() => mfg ? _mfg = picked : _exp = picked);
+  }
+
+  /// 376.42 stays 376.42; 100.0 shows as 100 (the old code rounded every rate to whole rupees).
+  String _fmtRate(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+
+  /// The line as it would be added right now (also used for the live "Totals & Taxes" block).
+  InvoiceLine? _buildLine(ItemEntity? it) {
+    if (it == null) return null;
+    return InvoiceLine(
+      item: _toCatalog(it),
+      qty: _qty,
+      rate: _rate,
+      discountIsPercent: _discPercent,
+      discountValue: _discVal,
+      gstSlab: !widget.gstEnabled ? 0 : (_slabOverride ?? (it.gstEnabled ? it.gstRate : 0)),
+      taxInclusive: _inclusive,
+      mrp: _num(_mrpCtl),
+      batchNo: _batchCtl.text.trim(),
+      mfgDate: _mfg,
+      expDate: _exp,
+      modelNo: _modelCtl.text.trim(),
+      size: _sizeCtl.text.trim(),
+      cessRate: _cessOn ? _num(_cessRateCtl).clamp(0, 100).toDouble() : 0,
+      additionalCess: _cessOn ? _num(_addCessCtl) : 0,
+    );
+  }
+
+  void _resetDetails(ItemEntity e) {
+    _inclusive = false;
+    _slabOverride = null;
+    _discPctCtl.clear();
+    _discAmtCtl.clear();
+    _mrpCtl.text = e.mrp > 0 ? e.mrp.toStringAsFixed(2) : '';
+    _batchCtl.clear();
+    _modelCtl.clear();
+    _sizeCtl.clear();
+    _cessRateCtl.clear();
+    _addCessCtl.clear();
+    _mfg = null;
+    _exp = null;
+  }
+
   bool get _stockEnabled {
     final bt = (widget.onboarding.businessType ?? "").toLowerCase();
     return bt != "services";
@@ -49,6 +149,14 @@ class _InvAddItemSheetState extends State<InvAddItemSheet> {
   void dispose() {
     _search.dispose();
     _rateCtl.dispose();
+    _mrpCtl.dispose();
+    _batchCtl.dispose();
+    _modelCtl.dispose();
+    _sizeCtl.dispose();
+    _cessRateCtl.dispose();
+    _addCessCtl.dispose();
+    _discPctCtl.dispose();
+    _discAmtCtl.dispose();
     super.dispose();
   }
 
@@ -60,6 +168,7 @@ class _InvAddItemSheetState extends State<InvAddItemSheet> {
       rate: e.sellingPrice,
       gstSlab: e.gstEnabled ? e.gstRate : 0,
       hsn: e.hsn,
+      mrp: e.mrp,
     );
   }
 
@@ -83,9 +192,10 @@ class _InvAddItemSheetState extends State<InvAddItemSheet> {
       _selectedId = e.id;
       _qty = 1;
       _rate = e.sellingPrice;
-      _rateCtl.text = _rate.toStringAsFixed(0);
+      _rateCtl.text = _fmtRate(_rate);
       _discPercent = true;
       _discVal = 0;
+      _resetDetails(e);
     });
   }
 
@@ -120,7 +230,7 @@ class _InvAddItemSheetState extends State<InvAddItemSheet> {
       _selectedId = newId;
       _qty = 1;
       _rate = created.sellingPrice;
-      _rateCtl.text = _rate.toStringAsFixed(0);
+      _rateCtl.text = _fmtRate(_rate);
       _discPercent = true;
       _discVal = 0;
     });
@@ -128,6 +238,42 @@ class _InvAddItemSheetState extends State<InvAddItemSheet> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text("Item saved to inventory")),
     );
+  }
+
+  Widget _dateField(String label, DateTime? v, VoidCallback onTap, VoidCallback onClear) {
+    return InkWell(
+      onTap: onTap,
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          suffixIcon: v == null
+              ? const Icon(Icons.calendar_month_rounded)
+              : IconButton(icon: const Icon(Icons.close_rounded), onPressed: onClear),
+        ),
+        child: Text(v == null ? "" : DateFmt.format(v)),
+      ),
+    );
+  }
+
+  /// Totals & Taxes block: Subtotal, Discount, Tax, Additional CESS, Total Amount for this line.
+  Widget _totals(InvoiceLine l) {
+    final gst = widget.gstEnabled;
+    Widget row(String a, String b, {bool bold = false}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(children: [
+            Expanded(child: Text(a, style: TextStyle(fontWeight: bold ? FontWeight.w900 : FontWeight.w700))),
+            Text(b, style: TextStyle(fontWeight: bold ? FontWeight.w900 : FontWeight.w700, fontSize: bold ? 16 : 14)),
+          ]),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text("Totals & Taxes", style: TextStyle(fontWeight: FontWeight.w900)),
+      const SizedBox(height: 6),
+      row("Subtotal (Rate x Qty)", inr(toPaise(l.subtotalExTax(gst)))),
+      row("Discount", "- ${inr(toPaise(l.discountExTax(gst)))}"),
+      if (gst) row("Tax ${l.gstSlab}%", inr(toPaise(l.taxFor(gst)))),
+      if (_cessOn && l.cessFor(gst) > 0) row("Additional CESS", inr(toPaise(l.cessFor(gst)))),
+      row("Total Amount", inr(toPaise(l.totalFor(gst))), bold: true),
+    ]);
   }
 
   @override
@@ -293,12 +439,12 @@ class _InvAddItemSheetState extends State<InvAddItemSheet> {
 
                       Row(
                         children: [
-                          Expanded(child: _QtyStepper(qty: _qty, onChanged: (v) => setState(() => _qty = v))),
+                          Expanded(child: _QtyStepper(qty: _qty, onChanged: (v) => setState(() { _qty = v; _syncDisc(); }))),
                           const SizedBox(width: 10),
                           Expanded(
                             child: TextField(
-                              keyboardType: TextInputType.number,
-                              onChanged: (v) => setState(() => _rate = double.tryParse(v) ?? _rate),
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              onChanged: (v) => setState(() { _rate = double.tryParse(v) ?? _rate; _syncDisc(); }),
                               controller: _rateCtl,
                               decoration: InputDecoration(
                                 hintText: trs("Rate"),
@@ -309,30 +455,34 @@ class _InvAddItemSheetState extends State<InvAddItemSheet> {
                         ],
                       ),
 
+                      if (widget.gstEnabled && selected.gstEnabled)
+                        SwitchListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          value: _inclusive,
+                          onChanged: (v) => setState(() => _inclusive = v),
+                          title: const Text("Rate includes tax (With Tax)"),
+                        ),
+
                       const SizedBox(height: 10),
 
                       Row(
                         children: [
                           Expanded(
                             child: TextField(
-                              keyboardType: TextInputType.number,
-                              onChanged: (v) => setState(() => _discVal = double.tryParse(v) ?? 0),
-                              decoration: InputDecoration(
-                                hintText: _discPercent ? "Discount %" : "Discount ₹",
-                                prefixIcon: const Icon(Icons.discount_rounded),
-                              ),
+                              controller: _discPctCtl,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              onChanged: (_) => setState(() => _syncDisc(fromPct: true)),
+                              decoration: const InputDecoration(labelText: "Discount %", prefixIcon: Icon(Icons.discount_rounded)),
                             ),
                           ),
                           const SizedBox(width: 10),
-                          SizedBox(
-                            height: 48,
-                            child: OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                side: BorderSide(color: GPColors.line),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                              ),
-                              onPressed: () => setState(() => _discPercent = !_discPercent),
-                              child: Text(_discPercent ? "% → ₹" : "₹ → %", style: const TextStyle(fontWeight: FontWeight.w900)),
+                          Expanded(
+                            child: TextField(
+                              controller: _discAmtCtl,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              onChanged: (_) => setState(() => _syncDisc(fromAmt: true)),
+                              decoration: const InputDecoration(labelText: "Discount", prefixText: "₹ "),
                             ),
                           ),
                         ],
@@ -340,15 +490,81 @@ class _InvAddItemSheetState extends State<InvAddItemSheet> {
 
                       const SizedBox(height: 10),
 
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          widget.gstEnabled && selected.gstEnabled
-                              ? "GST ${selected.gstRate}% (from inventory)"
-                              : "Non-GST invoice / item tax hidden",
-                          style: TextStyle(color: GPColors.ink2, fontWeight: FontWeight.w700),
+                      // Tax % (from the Tax List in Settings)
+                      if (widget.gstEnabled)
+                        DropdownButtonFormField<int>(
+                          key: ValueKey('tax-${selected.id}'),
+                          initialValue: _slabOverride ?? (selected.gstEnabled ? selected.gstRate : 0),
+                          decoration: const InputDecoration(labelText: "Tax %"),
+                          items: [
+                            for (final r in ({...(widget.prefs?.taxRates ?? const [0, 5, 12, 18, 28]), if (selected.gstEnabled) selected.gstRate}.toList()..sort()))
+                              DropdownMenuItem(value: r, child: Text("GST@$r%")),
+                          ],
+                          onChanged: (v) => setState(() => _slabOverride = v),
+                        )
+                      else
+                        Text("Non-GST invoice / item tax hidden", style: TextStyle(color: GPColors.ink2, fontWeight: FontWeight.w700)),
+
+                      // Selected Batch Details (all optional)
+                      Theme(
+                        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                        child: ExpansionTile(
+                          tilePadding: EdgeInsets.zero,
+                          childrenPadding: const EdgeInsets.only(bottom: 8),
+                          title: const Text("Batch details (optional)", style: TextStyle(fontWeight: FontWeight.w900)),
+                          children: [
+                            Row(children: [
+                              Expanded(child: TextField(controller: _batchCtl, decoration: const InputDecoration(labelText: "Batch No."))),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: TextField(
+                                  controller: _mrpCtl,
+                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                  decoration: const InputDecoration(labelText: "MRP", prefixText: "₹ "),
+                                ),
+                              ),
+                            ]),
+                            const SizedBox(height: 10),
+                            Row(children: [
+                              Expanded(child: _dateField("Mfg. Date", _mfg, () => _pickDate(true), () => setState(() => _mfg = null))),
+                              const SizedBox(width: 10),
+                              Expanded(child: _dateField("Exp. Date", _exp, () => _pickDate(false), () => setState(() => _exp = null))),
+                            ]),
+                            const SizedBox(height: 10),
+                            Row(children: [
+                              Expanded(child: TextField(controller: _modelCtl, decoration: const InputDecoration(labelText: "Model No."))),
+                              const SizedBox(width: 10),
+                              Expanded(child: TextField(controller: _sizeCtl, decoration: const InputDecoration(labelText: "Size"))),
+                            ]),
+                          ],
                         ),
                       ),
+
+                      if (_cessOn) ...[
+                        const SizedBox(height: 6),
+                        Row(children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _cessRateCtl,
+                              onChanged: (_) => setState(() {}),
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              decoration: const InputDecoration(labelText: "CESS %"),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextField(
+                              controller: _addCessCtl,
+                              onChanged: (_) => setState(() {}),
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              decoration: const InputDecoration(labelText: "Additional CESS", prefixText: "₹ "),
+                            ),
+                          ),
+                        ]),
+                      ],
+
+                      const Divider(height: 24),
+                      _totals(_buildLine(selected)!),
                     ],
                   ),
                 ),
@@ -373,18 +589,12 @@ class _InvAddItemSheetState extends State<InvAddItemSheet> {
                       return;
                     }
 
-                    final catalog = _toCatalog(it);
+                    if (_mfg != null && _exp != null && _exp!.isBefore(_mfg!)) {
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Expiry date is before the manufacturing date")));
+                      return;
+                    }
 
-                    final line = InvoiceLine(
-                      item: catalog,
-                      qty: _qty,
-                      rate: _rate,
-                      discountIsPercent: _discPercent,
-                      discountValue: _discVal,
-                      gstSlab: (widget.gstEnabled && it.gstEnabled) ? it.gstRate : 0,
-                    );
-
-                    Navigator.pop(context, line);
+                    Navigator.pop(context, _buildLine(it));
                   },
                   child: const Text("Add to invoice", style: TextStyle(fontWeight: FontWeight.w900)),
                 ),

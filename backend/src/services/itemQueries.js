@@ -27,6 +27,7 @@ function itemJson(r) {
     barcode: r.barcode,
     purchase_price: r.purchase_price,
     selling_price: r.selling_price,
+    mrp: r.mrp,
     price_inclusive: r.price_inclusive,
     gst_rate: r.gst_rate,
     gst_enabled: r.gst_enabled,

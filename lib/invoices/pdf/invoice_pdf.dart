@@ -194,6 +194,9 @@ class InvoicePdf {
           if (inv.gstEnabled && showBreakup && !inv.isInterstate) tot("SGST", inv.sgst),
           if (inv.gstEnabled && !showBreakup) tot("GST", inv.taxTotal),
           if (!inv.gstEnabled && inv.taxTotal > 0) tot("Tax", inv.taxTotal),
+          if (inv.cessTotal > 0) tot("Additional CESS", inv.cessTotal),
+          if (inv.tcsAmount > 0) tot("TCS ${inv.tcsRate}%", inv.tcsAmount),
+          if (inv.tdsAmount > 0) tot("TDS ${inv.tdsRate}%", inv.tdsAmount, negative: true),
           pw.Divider(color: PdfColors.grey400),
           pw.DefaultTextStyle(
             style: pw.TextStyle(color: modern ? _indigo : PdfColors.black),

@@ -56,6 +56,28 @@ class AppSettings {
   bool showHsnSac = true;
 
   // ============================================================
+  // General (Vyapar-style): display + godowns
+  // ============================================================
+  int decimalPlaces = 2; // 0..2 (money is stored in paise)
+  String dateFormat = "dd/MM/yyyy";
+  bool warnUnsaved = true;
+  bool godownManagement = false; // godowns + stock transfer
+
+  // ============================================================
+  // Taxes & GST switches (server reads these when selling)
+  // ============================================================
+  bool additionalCess = true;
+  bool reverseCharge = false;
+  bool stateOfSupply = true;
+  bool eWayBill = true;
+  bool compositeScheme = false; // no GST is charged
+  bool enableTcs = false;
+  bool enableTds = false;
+
+  /// Tax % choices shown in the sale item's Tax % dropdown (Settings > Taxes & GST > Tax List).
+  List<int> taxRates = [0, 5, 12, 18, 28];
+
+  // ============================================================
   // ✅ NEW: Notification Settings (Persisted)
   // ============================================================
   bool notifyInvoiceCreated = true;
@@ -89,6 +111,18 @@ class AppSettings {
         'gstBehavior': gstBehavior,
         'showGstBreakup': showGstBreakup,
         'showHsnSac': showHsnSac,
+        'decimalPlaces': decimalPlaces,
+        'dateFormat': dateFormat,
+        'warnUnsaved': warnUnsaved,
+        'godownManagement': godownManagement,
+        'additionalCess': additionalCess,
+        'reverseCharge': reverseCharge,
+        'stateOfSupply': stateOfSupply,
+        'eWayBill': eWayBill,
+        'compositeScheme': compositeScheme,
+        'enableTcs': enableTcs,
+        'enableTds': enableTds,
+        'taxRates': taxRates,
         'notifyInvoiceCreated': notifyInvoiceCreated,
         'notifyLowStock': notifyLowStock,
         'notifyPaymentDue': notifyPaymentDue,
@@ -119,6 +153,19 @@ class AppSettings {
     s.gstBehavior = g('gstBehavior', s.gstBehavior);
     s.showGstBreakup = g('showGstBreakup', s.showGstBreakup);
     s.showHsnSac = g('showHsnSac', s.showHsnSac);
+    s.decimalPlaces = (j['decimalPlaces'] as num?)?.toInt() ?? s.decimalPlaces;
+    s.dateFormat = g('dateFormat', s.dateFormat);
+    s.warnUnsaved = g('warnUnsaved', s.warnUnsaved);
+    s.godownManagement = g('godownManagement', s.godownManagement);
+    s.additionalCess = g('additionalCess', s.additionalCess);
+    s.reverseCharge = g('reverseCharge', s.reverseCharge);
+    s.stateOfSupply = g('stateOfSupply', s.stateOfSupply);
+    s.eWayBill = g('eWayBill', s.eWayBill);
+    s.compositeScheme = g('compositeScheme', s.compositeScheme);
+    s.enableTcs = g('enableTcs', s.enableTcs);
+    s.enableTds = g('enableTds', s.enableTds);
+    final tr = j['taxRates'];
+    if (tr is List && tr.isNotEmpty) s.taxRates = tr.map((e) => (e as num).toInt()).toList();
     s.notifyInvoiceCreated = g('notifyInvoiceCreated', s.notifyInvoiceCreated);
     s.notifyLowStock = g('notifyLowStock', s.notifyLowStock);
     s.notifyPaymentDue = g('notifyPaymentDue', s.notifyPaymentDue);

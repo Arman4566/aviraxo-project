@@ -50,6 +50,16 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
   }
 
   String _money(double v) => '₹${v.toStringAsFixed(2)}';
+
+  /// "Batch B1 • MRP ₹319.00 • Exp 2027-01-01 ..." for lines that carry batch details.
+  String _lineExtras(InvoiceLineEntity l) => [
+        if (l.batchNo.isNotEmpty) 'Batch ${l.batchNo}',
+        if (l.mrp > 0) 'MRP ${_money(l.mrp)}',
+        if (l.mfgDate.isNotEmpty) 'Mfg ${l.mfgDate}',
+        if (l.expDate.isNotEmpty) 'Exp ${l.expDate}',
+        if (l.modelNo.isNotEmpty) 'Model ${l.modelNo}',
+        if (l.size.isNotEmpty) 'Size ${l.size}',
+      ].join(' • ');
   String _date(DateTime d) =>
       '${d.day.toString().padLeft(2, '0')}-${d.month.toString().padLeft(2, '0')}-${d.year}';
 
@@ -256,8 +266,11 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
               Text('${inv.docType} • ${_date(inv.date)} • ${inv.paymentMethod}',
                   style: TextStyle(color: GPColors.ink2)),
               if (inv.dueDateMs != null)
-                Text('Due ${_date(DateTime.fromMillisecondsSinceEpoch(inv.dueDateMs!))}',
+                Text('Due ${_date(DateTime.fromMillisecondsSinceEpoch(inv.dueDateMs!))}${inv.paymentTerms.isEmpty ? '' : ' (${inv.paymentTerms})'}',
                     style: TextStyle(color: GPColors.ink2)),
+              if (inv.godownName.isNotEmpty) Text('Godown: ${inv.godownName}', style: TextStyle(color: GPColors.ink2)),
+              if (inv.eWayBillNo.isNotEmpty) Text('E-Way Bill No: ${inv.eWayBillNo}', style: TextStyle(color: GPColors.ink2)),
+              if (inv.reverseCharge) Text('Reverse charge applies', style: TextStyle(color: GPColors.ink2)),
               if (inv.isCancelled && inv.cancelReason.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
@@ -285,6 +298,8 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
                             Text(l.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                             Text('${l.qty} ${l.unit} × ${_money(l.rate)}${l.gstSlab > 0 && inv.gstEnabled ? ' • GST ${l.gstSlab}%' : ''}',
                                 style: TextStyle(color: GPColors.ink2, fontSize: 12)),
+                            if (_lineExtras(l).isNotEmpty)
+                              Text(_lineExtras(l), style: TextStyle(color: GPColors.ink2, fontSize: 12)),
                           ],
                         ),
                       ),
@@ -303,6 +318,9 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
               if (inv.gstEnabled && inv.isInterstate) _row('IGST', _money(inv.igst)),
               if (inv.gstEnabled && !inv.isInterstate) _row('CGST', _money(inv.cgst)),
               if (inv.gstEnabled && !inv.isInterstate) _row('SGST', _money(inv.sgst)),
+              if (inv.cessTotal > 0) _row('Additional CESS', _money(inv.cessTotal)),
+              if (inv.tcsAmount > 0) _row('TCS ${inv.tcsRate}%', _money(inv.tcsAmount)),
+              if (inv.tdsAmount > 0) _row('TDS ${inv.tdsRate}%', '- ${_money(inv.tdsAmount)}'),
               const Divider(),
               _row('Grand Total', _money(inv.grandTotal), bold: true),
               if (inv.affectsBooks && !inv.isCancelled) ...[

@@ -11,6 +11,13 @@ import 'tax_settings_screen.dart';
 import 'users_roles_screen.dart';
 import 'notifications_settings_screen.dart';
 import 'app_preferences_screen.dart';
+import 'general_settings_screen.dart';
+import 'godowns_screen.dart';
+import 'security_settings_screen.dart';
+import 'multifirm_screen.dart';
+import '../../reports/cash_in_hand_screen.dart';
+import '../../data/repositories/app_settings_repo.dart';
+import '../../data/models/app_settings.dart';
 import 'help_support_screen.dart';
 import '../../receivables/reminder_rules_screen.dart';
 import '../../expenses/expenses_screen.dart';
@@ -27,7 +34,6 @@ class SettingsHomeScreen extends StatelessWidget {
 
   bool get _inventoryEnabled =>
       (data.businessType ?? "").toLowerCase() != "services";
-  bool get _gstEnabled => data.gstRegistered == true;
 
   @override
   Widget build(BuildContext context) {
@@ -61,12 +67,53 @@ class SettingsHomeScreen extends StatelessWidget {
               onTap: () => _open(context, InventorySettingsScreen(data: data)),
             ),
 
-          if (_gstEnabled)
-            SettingsTile(
-              icon: Icons.calculate_rounded,
-              title: "Tax & GST",
-              subtitle: "GST configuration",
-              onTap: () => _open(context, TaxSettingsScreen(data: data)),
+          SettingsTile(
+            icon: Icons.tune_rounded,
+            title: "General",
+            subtitle: "Decimals, date format & godowns",
+            onTap: () => _open(context, const GeneralSettingsScreen()),
+          ),
+
+          // GST switches, TCS and TDS live here, so it is shown even before GST is registered.
+          SettingsTile(
+            icon: Icons.calculate_rounded,
+            title: "Taxes & GST",
+            subtitle: "GST, cess, E-Way bill, TCS & TDS",
+            onTap: () => _open(context, TaxSettingsScreen(data: data)),
+          ),
+
+          SettingsTile(
+            icon: Icons.lock_outline_rounded,
+            title: "Security",
+            subtitle: "Passcode & fingerprint lock",
+            onTap: () => _open(context, const SecuritySettingsScreen()),
+          ),
+
+          SettingsTile(
+            icon: Icons.storefront_outlined,
+            title: "Multifirm",
+            subtitle: "Switch between your businesses",
+            onTap: () => _open(context, const MultifirmScreen()),
+          ),
+
+          SettingsTile(
+            icon: Icons.payments_outlined,
+            title: "Cash In-Hand",
+            subtitle: "Cash balance, adjust cash, bank transfer",
+            onTap: () => _open(context, const CashInHandScreen()),
+          ),
+
+          if (_inventoryEnabled)
+            StreamBuilder<AppSettings>(
+              stream: AppSettingsRepo.I.watchSettings(),
+              builder: (context, snap) => snap.data?.godownManagement == true
+                  ? SettingsTile(
+                      icon: Icons.warehouse_rounded,
+                      title: "Godowns",
+                      subtitle: "Stock locations & stock transfer",
+                      onTap: () => _open(context, const GodownsScreen()),
+                    )
+                  : const SizedBox.shrink(),
             ),
 
           SettingsTile(

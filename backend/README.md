@@ -80,3 +80,17 @@ All need `insights.view`:
 - `POST /api/ai/reminder-draft` `{party_id, tone?, language, hint?}` - AI rewording of the payment reminder; amounts are checked and the plain template is returned if the AI fails or drops the amount.
 - `POST /api/ai/scan-bill` `{image_base64, mime_type}` - items read from a bill photo (rates in paise). Needs `items.manage`.
 Customer/item names are passed to the AI as data with an instruction not to follow text inside them. Data is sent to Google, so mention it in your privacy policy.
+
+
+## Phase 7: Vyapar-style selling features (`npm run migrate` applies `db/phase4.sql`)
+
+| Area | What it does |
+|---|---|
+| Sale line | `mrp`, `batch_no`, `mfg_date`, `exp_date`, `model_no`, `size`, `tax_inclusive` (rate typed "with tax"), `cess_rate` (% of taxable) and `additional_cess` (flat paise). Cess is added to the line total. |
+| Sale header | `payment_terms` ("Net 30" sets the due date), `e_way_bill_no` (12 digits), `reverse_charge`, `godown_id`, `tcs_rate`, `tds_rate`. TCS is added to the total, TDS is deducted (see `src/utils/invoiceMath.js`). |
+| Settings the server enforces | `settings.enableTcs` / `enableTds` (rates are refused when off), `compositeScheme` (no GST is charged), `eWayBill: false` / `reverseCharge: false` (refuse those fields), `godownManagement` (sales default to the Main Godown). |
+| Godowns | `GET/POST /api/godowns`, `PUT/DELETE /api/godowns/:id`, `GET /api/godowns/stock?item_id=`, `POST /api/godowns/transfer`. Stock stays one ledger; `stock_movements.godown_id` NULL = Main Godown. A sale checks stock in the chosen godown; cancel and edit return it there. |
+| Cash in hand | `GET /api/cash` (balance + transactions), `POST /api/cash/adjust` with `kind` add / reduce / cash_to_bank / bank_to_cash. The same adjustments feed `/api/reports/cash-bank` and `/cash-flow`. |
+| Items | `mrp` (paise) on create / update / list. |
+
+Tests: `test/vyapar_features.integration.test.js` (needs `TEST_DB`).

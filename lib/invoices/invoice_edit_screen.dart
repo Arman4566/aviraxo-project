@@ -113,6 +113,12 @@ class _InvoiceEditScreenState extends State<InvoiceEditScreen> {
         terms: _terms.text.trim(),
         cashCustomer: inv.cashCustomer,
         partyId: inv.cashCustomer ? null : inv.partyId,
+        godownId: inv.godownId,
+        paymentTerms: inv.paymentTerms,
+        eWayBillNo: inv.eWayBillNo,
+        reverseCharge: inv.reverseCharge,
+        tcsRate: inv.tcsRate,
+        tdsRate: inv.tdsRate,
         lines: [
           for (final l in _lines)
             InvoiceLineEntity()
@@ -124,7 +130,17 @@ class _InvoiceEditScreenState extends State<InvoiceEditScreen> {
               ..qty = l.q
               ..rate = l.r
               ..discountIsPercent = l.pct
-              ..discountValue = l.d,
+              ..discountValue = l.d
+              // keep the batch / MRP / cess details the user cannot edit on this screen
+              ..taxInclusive = l.src.taxInclusive
+              ..mrp = l.src.mrp
+              ..batchNo = l.src.batchNo
+              ..mfgDate = l.src.mfgDate
+              ..expDate = l.src.expDate
+              ..modelNo = l.src.modelNo
+              ..size = l.src.size
+              ..cessRate = l.src.cessRate
+              ..additionalCess = l.src.additionalCess,
         ],
       );
       AppMessenger.info('Invoice updated');

@@ -6,6 +6,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'app.dart';
 import 'core/outbox.dart';
 import 'core/prefs.dart';
+import 'security/app_lock.dart';
 import 'data/local_db.dart';
 import 'firebase_options.dart';
 
@@ -68,6 +69,7 @@ Future<void> main() async {
       }
       await LocalDb.init();
       await AppPrefs.init();
+      await AppLock.init();
       await Outbox.I.init();
     } catch (e, s) {
       debugPrint('STARTUP ERROR: $e\n$s');

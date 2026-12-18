@@ -50,6 +50,18 @@ class BusinessSync {
         'gstBehavior': s.gstBehavior,
         'showGstBreakup': s.showGstBreakup,
         'showHsnSac': s.showHsnSac,
+        'decimalPlaces': s.decimalPlaces,
+        'dateFormat': s.dateFormat,
+        'warnUnsaved': s.warnUnsaved,
+        'godownManagement': s.godownManagement, // the server reads these six when selling
+        'additionalCess': s.additionalCess,
+        'reverseCharge': s.reverseCharge,
+        'stateOfSupply': s.stateOfSupply,
+        'eWayBill': s.eWayBill,
+        'compositeScheme': s.compositeScheme,
+        'enableTcs': s.enableTcs,
+        'enableTds': s.enableTds,
+        'taxRates': s.taxRates,
         'notifyInvoiceCreated': s.notifyInvoiceCreated,
         'notifyLowStock': s.notifyLowStock,
         'notifyPaymentDue': s.notifyPaymentDue,
@@ -105,6 +117,19 @@ class BusinessSync {
     s.gstBehavior = pick<String>('gstBehavior', s.gstBehavior);
     s.showGstBreakup = pick<bool>('showGstBreakup', s.showGstBreakup);
     s.showHsnSac = pick<bool>('showHsnSac', s.showHsnSac);
+    s.decimalPlaces = (cfg['decimalPlaces'] as num?)?.toInt() ?? s.decimalPlaces;
+    s.dateFormat = pick<String>('dateFormat', s.dateFormat);
+    s.warnUnsaved = pick<bool>('warnUnsaved', s.warnUnsaved);
+    s.godownManagement = pick<bool>('godownManagement', s.godownManagement);
+    s.additionalCess = pick<bool>('additionalCess', s.additionalCess);
+    s.reverseCharge = pick<bool>('reverseCharge', s.reverseCharge);
+    s.stateOfSupply = pick<bool>('stateOfSupply', s.stateOfSupply);
+    s.eWayBill = pick<bool>('eWayBill', s.eWayBill);
+    s.compositeScheme = pick<bool>('compositeScheme', s.compositeScheme);
+    s.enableTcs = pick<bool>('enableTcs', s.enableTcs);
+    s.enableTds = pick<bool>('enableTds', s.enableTds);
+    final rates = cfg['taxRates'];
+    if (rates is List && rates.isNotEmpty) s.taxRates = rates.map((e) => (e as num).toInt()).toList();
     s.notifyInvoiceCreated = pick<bool>('notifyInvoiceCreated', s.notifyInvoiceCreated);
     s.notifyLowStock = pick<bool>('notifyLowStock', s.notifyLowStock);
     s.notifyPaymentDue = pick<bool>('notifyPaymentDue', s.notifyPaymentDue);

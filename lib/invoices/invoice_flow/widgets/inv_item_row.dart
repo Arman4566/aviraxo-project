@@ -3,6 +3,7 @@ import '../../../l10n/auto_translate.dart';
 import '../../../l10n/gtext.dart';
 import '../../../theme/gp_colors.dart';
 import '../models/invoice_draft.dart';
+import '../../../core/money.dart';
 
 class InvItemRow extends StatelessWidget {
   final InvoiceLine line;
@@ -56,9 +57,9 @@ class InvItemRow extends StatelessWidget {
                 child: TextField(
                   keyboardType: TextInputType.number,
                   onChanged: (v) => onRateChanged(double.tryParse(v) ?? line.rate),
-                  controller: TextEditingController(text: line.rate.toStringAsFixed(0)),
+                  controller: TextEditingController(text: line.rate == line.rate.roundToDouble() ? line.rate.toStringAsFixed(0) : line.rate.toStringAsFixed(2)),
                   decoration: InputDecoration(
-                    hintText: trs("Rate"),
+                    hintText: line.taxInclusive ? trs("Rate (with tax)") : trs("Rate"),
                     prefixIcon: Icon(Icons.currency_rupee_rounded),
                   ),
                 ),
@@ -98,16 +99,26 @@ class InvItemRow extends StatelessWidget {
 
           const SizedBox(height: 10),
 
+          if (_details().isNotEmpty) ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(_details(), style: TextStyle(color: GPColors.ink2, fontSize: 12)),
+            ),
+            const SizedBox(height: 6),
+          ],
+
           Row(
             children: [
               Expanded(
                 child: Text(
-                  gstEnabled ? "GST ${line.gstSlab}% • ${line.item.unit}" : "Non-GST • ${line.item.unit}",
+                  gstEnabled
+                      ? "GST ${line.gstSlab}%${line.cessFor(true) > 0 ? ' + cess' : ''} • ${line.item.unit}"
+                      : "Non-GST • ${line.item.unit}",
                   style: TextStyle(color: GPColors.ink2, fontWeight: FontWeight.w700),
                 ),
               ),
               Text(
-                "₹${lineTotal.toStringAsFixed(0)}",
+                inr(toPaise(lineTotal)),
                 style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
               ),
             ],
@@ -115,6 +126,19 @@ class InvItemRow extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// "Batch B1 • MRP ₹319 • Exp 01/01/2027 ..." (only what was filled in).
+  String _details() {
+    final p = <String>[
+      if (line.batchNo.isNotEmpty) "Batch ${line.batchNo}",
+      if (line.mrp > 0) "MRP ${inr(toPaise(line.mrp))}",
+      if (line.mfgDate != null) "Mfg ${DateFmt.format(line.mfgDate!)}",
+      if (line.expDate != null) "Exp ${DateFmt.format(line.expDate!)}",
+      if (line.modelNo.isNotEmpty) "Model ${line.modelNo}",
+      if (line.size.isNotEmpty) "Size ${line.size}",
+    ];
+    return p.join(' • ');
   }
 
   Widget _qtyStepper() {

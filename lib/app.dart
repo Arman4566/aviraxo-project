@@ -7,6 +7,7 @@ import 'core/responsive.dart';
 import 'theme/app_theme.dart';
 import 'theme/gp_colors.dart';
 import 'auth/auth_gate.dart';
+import 'security/app_lock_gate.dart';
 
 class GallaProApp extends StatefulWidget {
   const GallaProApp({super.key});
@@ -22,6 +23,7 @@ class _GallaProAppState extends State<GallaProApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     AppPrefs.I.language.addListener(_changed);
     AppPrefs.I.themeMode.addListener(_changed);
+    AppPrefs.I.uiStyle.addListener(_changed);
   }
 
   @override
@@ -29,6 +31,7 @@ class _GallaProAppState extends State<GallaProApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     AppPrefs.I.language.removeListener(_changed);
     AppPrefs.I.themeMode.removeListener(_changed);
+    AppPrefs.I.uiStyle.removeListener(_changed);
     super.dispose();
   }
 
@@ -61,6 +64,7 @@ class _GallaProAppState extends State<GallaProApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     GPColors.dark = _isDark; // must be set before the theme and any screen reads GPColors
+    GPColors.style = AppPrefs.I.uiStyle.value;
     final lang = AppPrefs.I.language.value;
     return MaterialApp(
       title: 'Aviraxo',
@@ -81,9 +85,11 @@ class _GallaProAppState extends State<GallaProApp> with WidgetsBindingObserver {
         final mq = MediaQuery.of(context);
         return MediaQuery(
           data: mq.copyWith(textScaler: mq.textScaler.clamp(minScaleFactor: 0.9, maxScaleFactor: 1.3)),
-          child: ColoredBox(
-            color: GPColors.bg,
-            child: ContentWidth(child: child ?? const SizedBox.shrink()),
+          child: AppLockGate(
+            child: ColoredBox(
+              color: GPColors.bg,
+              child: ContentWidth(child: child ?? const SizedBox.shrink()),
+            ),
           ),
         );
       },

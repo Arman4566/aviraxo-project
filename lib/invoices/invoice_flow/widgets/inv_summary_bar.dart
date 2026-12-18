@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../../../l10n/gtext.dart';
 import '../../../models/onboarding_data.dart';
 import '../../../theme/gp_colors.dart';
+import '../../../core/money.dart';
 import '../models/invoice_draft.dart';
 
 class InvSummaryBar extends StatelessWidget {
@@ -49,7 +50,7 @@ class InvSummaryBar extends StatelessWidget {
                       const Expanded(
                         child: Text("Grand Total", style: TextStyle(fontWeight: FontWeight.w900)),
                       ),
-                      Text("₹${total.toStringAsFixed(0)}", style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                      Text(inr(toPaise(total)), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                     ],
                   ),
                 ),

@@ -19,6 +19,7 @@ class ItemEntity {
   // Pricing & Tax
   double purchasePrice = 0;
   double sellingPrice = 0;
+  double mrp = 0; // printed MRP in rupees (0 = not set)
   bool priceInclusive = false;
   int gstRate = 0;
   bool gstEnabled = false;
@@ -52,6 +53,7 @@ class ItemEntity {
     e.barcodeEnabled = e.barcode.isNotEmpty;
     e.purchasePrice = toRupees((j['purchase_price'] ?? 0) as num);
     e.sellingPrice = toRupees((j['selling_price'] ?? 0) as num);
+    e.mrp = toRupees((j['mrp'] ?? 0) as num);
     e.priceInclusive = (j['price_inclusive'] ?? false) as bool;
     e.gstRate = ((j['gst_rate'] ?? 0) as num).round();
     e.gstEnabled = (j['gst_enabled'] ?? false) as bool;

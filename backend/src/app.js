@@ -37,6 +37,8 @@ app.use('/api/business', requireAuth, (req, res, next) => (req.method === 'PUT' 
 const tenant = [requireAuth, requireBusiness];
 const guard = (spec, ...more) => [...tenant, requirePermission(spec), ...more];
 app.use('/api/items', guard({ read: 'items.view', write: 'items.manage' }, maskCost), require('./routes/items'));
+app.use('/api/godowns', guard({ read: 'items.view', write: 'items.manage' }), require('./routes/godowns'));
+app.use('/api/cash', guard({ read: 'payments.view', write: 'expenses.manage' }), require('./routes/cash'));
 app.use('/api/purchases', guard('items.see_cost', bookLock('purchases')), require('./routes/purchases'));
 app.use('/api/import', requireAuth, requireBusiness, heavy, require('./routes/import'));
 app.use('/api/parties', guard({ read: 'parties.view', write: 'parties.manage' }), require('./routes/parties'));

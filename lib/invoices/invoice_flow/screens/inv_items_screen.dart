@@ -9,6 +9,10 @@ import '../widgets/inv_add_item_sheet.dart';
 import '../widgets/inv_item_row.dart';
 import '../widgets/inv_summary_bar.dart';
 import '../../../core/responsive.dart';
+import '../../../core/money.dart';
+import '../../../data/models/app_settings.dart';
+import '../../../data/repositories/app_settings_repo.dart';
+import '../widgets/inv_sale_details_card.dart';
 
 class InvItemsScreen extends StatefulWidget {
   final OnboardingData onboarding;
@@ -30,6 +34,22 @@ class InvItemsScreen extends StatefulWidget {
 
 class _InvItemsScreenState extends State<InvItemsScreen> {
   bool get _gstEnabled => widget.draft.isGst(widget.onboarding);
+  AppSettings? _prefs;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPrefs();
+  }
+
+  Future<void> _loadPrefs() async {
+    final p = await AppSettingsRepo.I.getSettings();
+    if (!mounted) return;
+    setState(() {
+      _prefs = p;
+      widget.draft.prefs = p; // composite scheme etc. change what isGst() answers
+    });
+  }
 
   void _openAddItemSheet() async {
     final line = await showGlassSheet<InvoiceLine>(
@@ -38,6 +58,7 @@ class _InvItemsScreenState extends State<InvItemsScreen> {
       builder: (_) => InvAddItemSheet(
         onboarding: widget.onboarding,
         gstEnabled: _gstEnabled,
+        prefs: _prefs,
       ),);
 
     if (line != null) {
@@ -109,6 +130,18 @@ class _InvItemsScreenState extends State<InvItemsScreen> {
               ),
             ),
 
+            // Sale details: Credit / Cash, terms, godown, E-Way bill, TCS / TDS
+            if (_prefs != null && widget.draft.type != InvoiceDocType.deliveryChallan)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                child: InvSaleDetailsCard(
+                  draft: widget.draft,
+                  prefs: _prefs!,
+                  gstEnabled: _gstEnabled,
+                  onChanged: () => setState(() {}),
+                ),
+              ),
+
             // Items list
             Expanded(
               child: Padding(
@@ -152,8 +185,7 @@ class _InvItemsScreenState extends State<InvItemsScreen> {
     );
   }
 
-  String _formatDate(DateTime d) =>
-      "${d.day.toString().padLeft(2, '0')}-${d.month.toString().padLeft(2, '0')}-${d.year}";
+  String _formatDate(DateTime d) => DateFmt.format(d);
 }
 
 class _HeaderMini extends StatelessWidget {
@@ -242,9 +274,12 @@ class _SummarySheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gst = draft.isGst(onboarding);
-    final subtotal = draft.subtotal;
-    final disc = draft.discountTotal;
+    final subtotal = draft.subtotalFor(gst);
+    final disc = draft.discountTotalFor(gst);
     final tax = draft.taxTotal(gstEnabled: gst);
+    final cess = draft.cessTotal(gstEnabled: gst);
+    final tcs = draft.tcsAmount(gstEnabled: gst);
+    final tds = draft.tdsAmount(gstEnabled: gst);
     final total = draft.grandTotal(gstEnabled: gst);
 
     return Padding(
@@ -256,13 +291,16 @@ class _SummarySheet extends StatelessWidget {
           const SizedBox(height: 14),
           const Text("Price Summary", style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
           const SizedBox(height: 12),
-          _row("Subtotal", "₹ ${subtotal.toStringAsFixed(0)}"),
-          _row("Discount", "- ₹ ${disc.toStringAsFixed(0)}"),
-          _row(gst ? "GST (demo)" : "Tax", "₹ ${tax.toStringAsFixed(0)}"),
+          _row("Subtotal", inr(toPaise(subtotal))),
+          _row("Discount", "- ${inr(toPaise(disc))}"),
+          _row(gst ? "GST" : "Tax", inr(toPaise(tax))),
+          if (cess > 0) _row("Additional CESS", inr(toPaise(cess))),
+          if (tcs > 0) _row("TCS ${draft.tcsRate}%", inr(toPaise(tcs))),
+          if (tds > 0) _row("TDS ${draft.tdsRate}%", "- ${inr(toPaise(tds))}"),
           const Divider(height: 24),
-          _row("Grand Total", "₹ ${total.toStringAsFixed(0)}", bold: true),
+          _row("Grand Total", inr(toPaise(total)), bold: true),
           const SizedBox(height: 8),
-          Text("Final totals, tax and discounts are calculated on the next step.", style: TextStyle(color: GPColors.ink2)),
+          Text("The server re-checks these numbers when you save; its totals are the ones on the invoice.", style: TextStyle(color: GPColors.ink2)),
           const SizedBox(height: 10),
         ],
       ),

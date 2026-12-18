@@ -9,10 +9,26 @@ class GPColors {
   /// Set by the app root. Do not set this from screens; use AppPrefs.I.setThemeMode instead.
   static bool dark = false;
 
-  // Brand
-  static Color get primary => dark ? const Color(0xFFFB923C) : const Color(0xFFEA580C);       // links, focus, selected states (design guide: brand-primary-action)
-  static Color get primaryDeep => dark ? const Color(0xFFFDBA74) : const Color(0xFFC2410C);   // emphasis text
-  static Color get tint => dark ? const Color(0x40FB923C) : const Color(0x1FF59E0B);          // selected cards, chips (see-through wash)
+  /// App style from Settings > General: 'standard' (orange), 'trending' (indigo) or 'modern' (teal).
+  /// Set by the app root from AppPrefs.I.uiStyle.
+  static String style = 'standard';
+
+  // Brand (follows [style])
+  static Color get primary => switch (style) {
+        'trending' => dark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5),
+        'modern' => dark ? const Color(0xFF2DD4BF) : const Color(0xFF0D9488),
+        _ => dark ? const Color(0xFFFB923C) : const Color(0xFFEA580C), // links, focus, selected states (design guide: brand-primary-action)
+      };
+  static Color get primaryDeep => switch (style) {
+        'trending' => dark ? const Color(0xFFA5B4FC) : const Color(0xFF3730A3),
+        'modern' => dark ? const Color(0xFF5EEAD4) : const Color(0xFF115E59),
+        _ => dark ? const Color(0xFFFDBA74) : const Color(0xFFC2410C), // emphasis text
+      };
+  static Color get tint => switch (style) {
+        'trending' => dark ? const Color(0x40818CF8) : const Color(0x1F4F46E5),
+        'modern' => dark ? const Color(0x402DD4BF) : const Color(0x1F0D9488),
+        _ => dark ? const Color(0x40FB923C) : const Color(0x1FF59E0B), // selected cards, chips (see-through wash)
+      };
   static const Color onPrimary = Colors.white;         // text/icons placed on primary
   static const Color accent = Color(0xFFF59E0B);       // yellow-amber: second series in charts, highlights
   static const Color commit = Color(0xFF16A34A);       // the one terminal action on a screen (Save, Charge, Collect)

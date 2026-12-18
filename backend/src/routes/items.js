@@ -19,6 +19,7 @@ const itemSchema = z.object({
   barcode: z.string().trim().max(60).default(''),
   purchase_price: paise.default(0),
   selling_price: paise.default(0),
+  mrp: paise.default(0),                       // printed MRP (shown on sale lines)
   price_inclusive: z.boolean().default(false),
   gst_rate: z.number().min(0).max(100).default(0),
   gst_enabled: z.boolean().default(false),
@@ -32,7 +33,7 @@ const itemSchema = z.object({
   })).max(5).default([]),
 });
 const updateSchema = itemSchema.partial();
-const COLUMNS = ['name', 'sku', 'category', 'unit', 'hsn', 'barcode', 'purchase_price', 'selling_price', 'price_inclusive',
+const COLUMNS = ['name', 'sku', 'category', 'unit', 'hsn', 'barcode', 'purchase_price', 'selling_price', 'mrp', 'price_inclusive',
   'gst_rate', 'gst_enabled', 'stock_enabled', 'low_stock_level', 'location', 'packaging'];
 
 async function loadItem(client, businessId, id) {
@@ -59,10 +60,10 @@ router.post('/', validate(itemSchema), asyncHandler(async (req, res) => {
   const b = req.body;
   const item = await withTransaction(async (c) => {
     const { rows } = await c.query(
-      `INSERT INTO items (business_id, name, sku, category, unit, hsn, barcode, purchase_price, selling_price, price_inclusive,
+      `INSERT INTO items (business_id, name, sku, category, unit, hsn, barcode, purchase_price, selling_price, mrp, price_inclusive,
                           gst_rate, gst_enabled, stock_enabled, low_stock_level, location, packaging)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb) RETURNING id`,
-      [req.business.id, b.name, b.sku, b.category, b.unit, b.hsn, b.barcode, b.purchase_price, b.selling_price,
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17::jsonb) RETURNING id`,
+      [req.business.id, b.name, b.sku, b.category, b.unit, b.hsn, b.barcode, b.purchase_price, b.selling_price, b.mrp,
        b.price_inclusive, b.gst_rate, b.gst_enabled, b.stock_enabled, b.low_stock_level, b.location, JSON.stringify(normalizePackaging(b.packaging))]);
     const id = rows[0].id;
     if (b.stock_enabled && b.stock_qty > 0) {

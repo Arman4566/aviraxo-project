@@ -10,7 +10,6 @@ plugins {
 android {
     namespace = "com.example.galla_pro"
 
-    // ✅ REQUIRED by your current plugins/dependencies
     compileSdk = 36
 
     ndkVersion = flutter.ndkVersion
@@ -18,15 +17,15 @@ android {
     defaultConfig {
         applicationId = "com.example.galla_pro"
 
-        // Keep as-is unless a plugin forces higher
-        minSdk = flutter.minSdkVersion
+        // Firebase auth 6 / local_auth need 23+. Phone is Android 8.1, so this is fine.
+        minSdk = 23
 
-        // Target SDK can be lower than compile SDK, but you can set it to 34/35/36.
-        // ✅ Safe + modern choice:
         targetSdk = 36
 
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // No abiFilters on purpose: Flutter includes armeabi-v7a, arm64-v8a and x86_64 itself.
     }
 
     compileOptions {
